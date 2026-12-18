@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: quizarena-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quizarena}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quizarena_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-quizarena}
+    ports:
+      - "5432:5432"
+    volumes:
+      - quizarena_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quizarena} -d ${POSTGRES_DB:-quizarena}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: quizarena-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-quizarena}:${POSTGRES_PASSWORD:-quizarena_dev_only}@db:5432/${POSTGRES_DB:-quizarena}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+        VITE_USE_MOCK: "true"
+        VITE_COLD_START_THRESHOLD_MS: "2500"
+    container_name: quizarena-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  quizarena_pgdata:
