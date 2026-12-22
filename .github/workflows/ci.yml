@@ -1,3 +1,4 @@
+
 name: QuizArena CI
 
 on:
@@ -17,6 +18,22 @@ jobs:
   backend:
     name: Backend — Ruff, Black & Pytest
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: quizarena
+          POSTGRES_PASSWORD: quizarena_dev_only
+          POSTGRES_DB: quizarena
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quizarena -d quizarena"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     defaults:
       run:
         working-directory: backend
@@ -46,6 +63,7 @@ jobs:
       - name: Run unit & integration tests with Pytest
         env:
           APP_ENV: test
+          DATABASE_URL: postgresql://quizarena:quizarena_dev_only@localhost:5432/quizarena
           JWT_SECRET_KEY: ci-ephemeral-test-secret-not-for-prod
           CORS_ORIGINS: http://localhost:5173
         run: pytest -v
