@@ -1,14 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap");
+
 @import "tailwindcss";
 
-@layer base {
-  body {
-    font-family:
-      Inter,
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      sans-serif;
-  }
+@theme {
+  --color-brand: #171717;
+  --color-brand-hover: #333333;
+
+  --color-cream: #ffffff;
+  --color-surface: #f5f6f8;
+  --color-border: #e5e7eb;
+
+  --color-gold: #d6a34b;
+  --color-forest: #34554a;
+  --color-sage: #e8eee9;
+
+  --color-ink: #171717;
+  --color-muted: #6b7280;
+
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
 }

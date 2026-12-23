@@ -1,6 +1,5 @@
 import { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { ColdStartBanner } from "./components/ColdStartBanner";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -12,7 +11,8 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { QuizBuilderPage } from "./pages/QuizBuilderPage";
 import { TimedArenaPage } from "./pages/TimedArenaPage";
 import { UserRole } from "./types/quizarena";
-
+import { LandingPage } from "./pages/LandingPage";
+import { RegisterPage } from "./pages/RegisterPage";
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) {
@@ -30,46 +30,55 @@ function RequireRole({ role, children }: { role: UserRole; children: ReactNode }
 
 function AppShell() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <ColdStartBanner />
-      <Navbar />
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/"
-          element={
-            <RequireAuth>
-              <DashboardPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/builder"
-          element={
-            <RequireRole role="teacher">
-              <QuizBuilderPage />
-            </RequireRole>
-          }
-        />
-        <Route
-          path="/arena/:quizId"
-          element={
-            <RequireAuth>
-              <TimedArenaPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/leaderboard"
-          element={
-            <RequireAuth>
-              <LeaderboardPage />
-            </RequireAuth>
-          }
-        />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </div>
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+
+      <Route path="/login" element={<LoginPage />} />
+
+      <Route path="/register" element={<RegisterPage />} />
+
+      <Route
+        path="/dashboard"
+        element={
+          <RequireAuth>
+            <Navbar />
+            <DashboardPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/builder"
+        element={
+          <RequireRole role="teacher">
+            <Navbar />
+            <QuizBuilderPage />
+          </RequireRole>
+        }
+      />
+
+      <Route
+        path="/arena/:quizId"
+        element={
+          <RequireAuth>
+            <Navbar />
+            <TimedArenaPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/leaderboard"
+        element={
+          <RequireAuth>
+            <Navbar />
+            <LeaderboardPage />
+          </RequireAuth>
+        }
+      />
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }
 
