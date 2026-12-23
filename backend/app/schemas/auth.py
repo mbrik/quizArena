@@ -1,27 +1,27 @@
-# Authentication request and response schemas.
-
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
-
-from app.models.enums import UserRole
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str = Field(min_length=1)
+    email: str
+    password: str
 
 
 class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+    model_config = ConfigDict(
+        populate_by_name=True,
+        from_attributes=True,
+    )
 
     id: UUID
-    email: EmailStr
-    full_name: str = Field(serialization_alias="fullName")
-    role: UserRole
+    email: str
+    full_name: str = Field(alias="fullName")
+    role: str
 
 
 class LoginResponse(BaseModel):
-    access_token: str = Field(serialization_alias="accessToken")
-    token_type: str = "bearer"
+    model_config = ConfigDict(populate_by_name=True)
+
+    access_token: str = Field(alias="accessToken")
     user: UserResponse
