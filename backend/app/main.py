@@ -1,4 +1,4 @@
-"""Minimal FastAPI stub for QuizArena contracts, /health checks, and CI."""
+# QuizArena FastAPI application.
 
 from datetime import UTC, datetime
 
@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.api.v1.auth import router as auth_router
 from app.config import get_settings
 
 settings = get_settings()
@@ -13,11 +14,7 @@ settings = get_settings()
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description=(
-        "QuizArena (Projet 8) — Timed Assessments & Leaderboards API stub. "
-        "Full domain endpoints (auth, quizzes, dirty import, timed attempts, "
-        "weighted leaderboard) are implemented by the Backend team."
-    ),
+    description="QuizArena API — Authentication and quiz management.",
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -41,7 +38,8 @@ class HealthResponse(BaseModel):
 
 
 def build_health_payload() -> HealthResponse:
-    """Build deterministic health response payload (unit-testable helper)."""
+    # Build deterministic health response payload.
+
     return HealthResponse(
         status="ok",
         service=settings.app_name,
@@ -55,15 +53,18 @@ def build_health_payload() -> HealthResponse:
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["System"])
 def health_check() -> HealthResponse:
-    """Liveness endpoint used by Render health checks and frontend cold-start probes."""
+    # Liveness endpoint.
     return build_health_payload()
 
 
 @app.get("/", tags=["System"])
 def root() -> dict[str, str]:
-    """Friendly root pointer to interactive OpenAPI docs."""
+    # Friendly root pointer to interactive OpenAPI docs.
     return {
         "service": settings.app_name,
         "docs": "/docs",
         "health": "/health",
     }
+
+
+app.include_router(auth_router, prefix="/api/v1")
