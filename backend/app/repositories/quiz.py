@@ -26,8 +26,20 @@ def get_quiz(db: Session, quiz_id: UUID) -> Quiz | None:
     return db.get(Quiz, quiz_id)
 
 
-def list_quizzes(db: Session) -> list[Quiz]:
-    statement = select(Quiz).order_by(Quiz.created_at.desc())
+def list_quizzes(
+    db: Session,
+    created_by_id: UUID | None = None,
+    published_only: bool = False,
+) -> list[Quiz]:
+    statement = select(Quiz)
+
+    if created_by_id is not None:
+        statement = statement.where(Quiz.created_by_id == created_by_id)
+
+    if published_only:
+        statement = statement.where(Quiz.is_published.is_(True))
+
+    statement = statement.order_by(Quiz.created_at.desc())
     return list(db.scalars(statement).all())
 
 
