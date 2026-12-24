@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models import Attempt, Quiz, User
-from app.models.enums import AttemptStatus, UserRole
+from app.models.enums import AttemptStatus, QuizStatus, UserRole
 
 router = APIRouter(tags=["attempts"])
 
@@ -47,7 +47,7 @@ def start_attempt(
             detail="Only students can start attempts.",
         )
 
-    quiz = db.scalar(select(Quiz).where(Quiz.id == quiz_id))
+    quiz = db.scalar(select(Quiz).where(Quiz.id == quiz_id).with_for_update())
 
     if quiz is None:
         raise HTTPException(
@@ -55,7 +55,7 @@ def start_attempt(
             detail="Quiz not found.",
         )
 
-    if not quiz.is_published:
+    if quiz.status != QuizStatus.PUBLISHED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "QUIZ_NOT_OPEN"},

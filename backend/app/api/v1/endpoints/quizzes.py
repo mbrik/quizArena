@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_role
 from app.db.session import get_db
-from app.models.enums import UserRole
+from app.models.enums import QuizStatus, UserRole
 from app.models.user import User
 from app.repositories import quiz as quiz_repository
+from app.repositories.quiz import QuizStateConflict
 from app.schemas.quiz import QuizCreate, QuizResponse, QuizUpdate
 
 router = APIRouter(prefix="/quizzes", tags=["Quizzes"])
@@ -37,7 +38,7 @@ def get_accessible_quiz(
 
     is_owner = quiz.created_by_id == current_user.id
     is_published_student_quiz = (
-        current_user.role == UserRole.STUDENT and quiz.is_published
+        current_user.role == UserRole.STUDENT and quiz.status == QuizStatus.PUBLISHED
     )
 
     if not is_owner and not is_published_student_quiz:
@@ -76,11 +77,17 @@ def create_quiz(
     db: DbSession,
     current_user: TeacherUser,
 ):
-    return quiz_repository.create_quiz(
-        db,
-        data,
-        creator_id=current_user.id,
-    )
+    try:
+        return quiz_repository.create_quiz(
+            db,
+            data,
+            creator_id=current_user.id,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/{quiz_id}", response_model=QuizResponse)
@@ -103,6 +110,14 @@ def update_quiz(
 
     try:
         return quiz_repository.update_quiz(db, quiz, data)
+    except QuizStateConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "QUIZ_STATE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -123,6 +138,14 @@ def delete_quiz(
 
     try:
         quiz_repository.delete_quiz(db, quiz)
+    except QuizStateConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "QUIZ_STATE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(

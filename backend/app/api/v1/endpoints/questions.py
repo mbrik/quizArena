@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.models.enums import UserRole
 from app.models.user import User
 from app.repositories import question as question_repository
+from app.repositories.quiz import QuizStateConflict
 from app.schemas.question import (
     QuestionCreate,
     QuestionResponse,
@@ -46,7 +47,17 @@ def create_question(
     current_user: TeacherUser,
 ):
     get_accessible_quiz(db, quiz_id, current_user)
-    return question_repository.create_question(db, quiz_id, data)
+
+    try:
+        return question_repository.create_question(db, quiz_id, data)
+    except QuizStateConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "QUIZ_STATE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
 
 
 @router.patch(
@@ -72,6 +83,14 @@ def update_question(
 
     try:
         return question_repository.update_question(db, question, data)
+    except QuizStateConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "QUIZ_STATE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -101,6 +120,14 @@ def delete_question(
 
     try:
         question_repository.delete_question(db, question)
+    except QuizStateConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "QUIZ_STATE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(

@@ -14,7 +14,7 @@ from app.api.v1.endpoints.questions import router as questions_router
 from app.api.v1.endpoints.quizzes import router as quizzes_router
 from app.core.security import hash_password
 from app.db.session import Base, get_db
-from app.models.enums import QuestionDifficulty, UserRole
+from app.models.enums import QuestionDifficulty, QuizStatus, UserRole
 from app.models.question import Question
 from app.models.quiz import Quiz
 from app.models.user import User
@@ -64,6 +64,7 @@ def quiz_context():
         title="Published quiz",
         duration_seconds=600,
         is_published=True,
+        status=QuizStatus.PUBLISHED,
     )
     own_draft_quiz = Quiz(
         created_by_id=teacher.id,
@@ -76,6 +77,7 @@ def quiz_context():
         title="Other teacher quiz",
         duration_seconds=600,
         is_published=True,
+        status=QuizStatus.PUBLISHED,
     )
 
     db.add_all([own_published_quiz, own_draft_quiz, other_quiz])
@@ -184,7 +186,7 @@ def test_create_quiz_as_teacher(quiz_context):
 
     assert response.status_code == 201
     assert response.json()["title"] == "New quiz"
-    assert response.json()["created_by_id"] == ids["teacher"]
+    assert response.json()["createdById"] == ids["teacher"]
 
 
 def test_student_cannot_create_quiz(quiz_context):
@@ -383,6 +385,13 @@ def test_teacher_can_create_question(quiz_context):
         f"/api/v1/quizzes/{ids['draft_quiz']}/questions",
         headers=auth_headers(token),
         json={
+            "options": [
+                {"label": "A framework"},
+                {"label": "A database"},
+                {"label": "A programming language"},
+                {"label": "An operating system"},
+            ],
+            "correctIndex": 0,
             "prompt": "What is FastAPI?",
             "weight": "3.00",
             "difficulty": "medium",
@@ -392,7 +401,9 @@ def test_teacher_can_create_question(quiz_context):
 
     assert response.status_code == 201
     assert response.json()["prompt"] == "What is FastAPI?"
-    assert response.json()["quiz_id"] == ids["draft_quiz"]
+    assert response.json()["quizId"] == ids["draft_quiz"]
+    assert response.json()["correctIndex"] == 0
+    assert response.json()["position"] == 1
 
 
 def test_student_cannot_create_question(quiz_context):

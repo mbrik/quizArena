@@ -28,6 +28,13 @@ def test_quiz_update_only_changes_supplied_fields():
 
 def test_question_default_weight():
     question = QuestionCreate(
+        options=[
+            {"label": "Python"},
+            {"label": "Java"},
+            {"label": "C++"},
+            {"label": "Ruby"},
+        ],
+        correct_index=0,
         prompt="What is a variable?",
         difficulty=QuestionDifficulty.EASY,
         position=0,
