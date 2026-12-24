@@ -5,25 +5,42 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import get_current_user, require_role
 from app.db.session import get_db
+from app.models.enums import UserRole
+from app.models.user import User
 from app.repositories import quiz as quiz_repository
-from app.schemas.quiz import QuizResponse, QuizUpdate
+from app.schemas.quiz import QuizCreate, QuizResponse, QuizUpdate
 
 router = APIRouter(prefix="/quizzes", tags=["Quizzes"])
 
 DbSession = Annotated[Session, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
+TeacherUser = Annotated[
+    User,
+    Depends(require_role(UserRole.TEACHER)),
+]
 
 
-@router.get("", response_model=list[QuizResponse])
-def list_quizzes(db: DbSession):
-    return quiz_repository.list_quizzes(db)
-
-
-@router.get("/{quiz_id}", response_model=QuizResponse)
-def get_quiz(quiz_id: UUID, db: DbSession):
+def get_accessible_quiz(
+    db: Session,
+    quiz_id: UUID,
+    current_user: User,
+):
     quiz = quiz_repository.get_quiz(db, quiz_id)
 
     if quiz is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Quiz not found",
+        )
+
+    is_owner = quiz.created_by_id == current_user.id
+    is_published_student_quiz = (
+        current_user.role == UserRole.STUDENT and quiz.is_published
+    )
+
+    if not is_owner and not is_published_student_quiz:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Quiz not found",
@@ -32,15 +49,57 @@ def get_quiz(quiz_id: UUID, db: DbSession):
     return quiz
 
 
-@router.patch("/{quiz_id}", response_model=QuizResponse)
-def update_quiz(quiz_id: UUID, data: QuizUpdate, db: DbSession):
-    quiz = quiz_repository.get_quiz(db, quiz_id)
-
-    if quiz is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Quiz not found",
+@router.get("", response_model=list[QuizResponse])
+def list_quizzes(
+    db: DbSession,
+    current_user: CurrentUser,
+):
+    if current_user.role == UserRole.TEACHER:
+        return quiz_repository.list_quizzes(
+            db,
+            created_by_id=current_user.id,
         )
+
+    return quiz_repository.list_quizzes(
+        db,
+        published_only=True,
+    )
+
+
+@router.post(
+    "",
+    response_model=QuizResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_quiz(
+    data: QuizCreate,
+    db: DbSession,
+    current_user: TeacherUser,
+):
+    return quiz_repository.create_quiz(
+        db,
+        data,
+        creator_id=current_user.id,
+    )
+
+
+@router.get("/{quiz_id}", response_model=QuizResponse)
+def get_quiz(
+    quiz_id: UUID,
+    db: DbSession,
+    current_user: CurrentUser,
+):
+    return get_accessible_quiz(db, quiz_id, current_user)
+
+
+@router.patch("/{quiz_id}", response_model=QuizResponse)
+def update_quiz(
+    quiz_id: UUID,
+    data: QuizUpdate,
+    db: DbSession,
+    current_user: TeacherUser,
+):
+    quiz = get_accessible_quiz(db, quiz_id, current_user)
 
     try:
         return quiz_repository.update_quiz(db, quiz, data)
@@ -55,14 +114,12 @@ def update_quiz(quiz_id: UUID, data: QuizUpdate, db: DbSession):
     "/{quiz_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def delete_quiz(quiz_id: UUID, db: DbSession):
-    quiz = quiz_repository.get_quiz(db, quiz_id)
-
-    if quiz is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Quiz not found",
-        )
+def delete_quiz(
+    quiz_id: UUID,
+    db: DbSession,
+    current_user: TeacherUser,
+):
+    quiz = get_accessible_quiz(db, quiz_id, current_user)
 
     try:
         quiz_repository.delete_quiz(db, quiz)
