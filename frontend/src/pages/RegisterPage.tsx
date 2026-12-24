@@ -1,32 +1,50 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+
 import { AuthLayout } from "../layouts/AuthLayout";
 import { Input } from "../components/ui/Input";
 import { PasswordInput } from "../components/ui/PasswordInput";
 import { Button } from "../components/ui/Button";
+import { RoleSelector } from "../components/ui/RoleSelector";
+
+import { useAuth } from "../context/AuthContext";
+import { ApiError } from "../services/api/errors";
+
+import type { UserRole } from "../types/quizarena";
+import type { RegistrationRequest } from "../types/auth";
+
+import { normalizeEmail, validateRegistration } from "../utils/authValidation";
 
 interface RegisterForm {
   fullName: string;
   email: string;
   password: string;
   confirmPassword: string;
+  role: UserRole;
+  invitationCode: string;
 }
 
 type FormErrors = Partial<Record<keyof RegisterForm, string>>;
 
 export function RegisterPage() {
+  const navigate = useNavigate();
+  const { register } = useAuth();
+
   const [form, setForm] = useState<RegisterForm>({
     fullName: "",
     email: "",
     password: "",
     confirmPassword: "",
+    role: "student",
+    invitationCode: "",
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function updateField(field: keyof RegisterForm, value: string) {
+  function updateField<K extends keyof RegisterForm>(field: K, value: RegisterForm[K]) {
     setForm((previous) => ({
       ...previous,
       [field]: value,
@@ -37,45 +55,112 @@ export function RegisterPage() {
       [field]: undefined,
     }));
 
-    setMessage("");
+    setError("");
   }
 
-  function validateForm(): FormErrors {
-    const newErrors: FormErrors = {};
+  function changeRole(role: UserRole) {
+    setForm((previous) => ({
+      ...previous,
+      role,
+      invitationCode: "",
+    }));
 
-    if (form.fullName.trim().length < 2) {
-      newErrors.fullName = "Please enter your full name.";
-    }
+    setErrors((previous) => ({
+      ...previous,
+      role: undefined,
+      invitationCode: undefined,
+    }));
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      newErrors.email = "Please enter a valid email address.";
-    }
-
-    if (form.password.length < 8) {
-      newErrors.password = "Password must contain at least 8 characters.";
-    }
-
-    if (!form.confirmPassword || form.password !== form.confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match.";
-    }
-
-    return newErrors;
+    setError("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function buildPayload(): RegistrationRequest {
+    const commonFields = {
+      fullName: form.fullName.trim(),
+      email: normalizeEmail(form.email),
+      password: form.password,
+    };
+
+    if (form.role === "teacher") {
+      return {
+        ...commonFields,
+        role: "teacher",
+        invitationCode: form.invitationCode.trim(),
+      };
+    }
+
+    return {
+      ...commonFields,
+      role: "student",
+    };
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    setMessage("");
+    if (loading) return;
 
-    const validationErrors = validateForm();
+    setError("");
+
+    const payload = buildPayload();
+
+    const validationErrors: FormErrors = validateRegistration(payload);
+
+    if (!form.confirmPassword || form.password !== form.confirmPassword) {
+      validationErrors.confirmPassword = "Passwords do not match.";
+    }
+
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
-    // Temporary until the registration API is implemented.
-    setMessage("Your information is valid. Account registration is not connected yet.");
+    try {
+      setLoading(true);
+
+      await register(payload);
+
+      navigate("/login", {
+        replace: true,
+        state: {
+          registered: true,
+          email: payload.email,
+        },
+      });
+    } catch (caughtError) {
+      if (caughtError instanceof ApiError) {
+        switch (caughtError.code) {
+          case "EMAIL_ALREADY_EXISTS":
+            setErrors({
+              email: "An account with this email already exists.",
+            });
+            break;
+
+          case "INVALID_INVITATION_CODE":
+            setErrors({
+              invitationCode: "This invitation code is invalid, expired or already used.",
+            });
+            break;
+
+          case "NETWORK_ERROR":
+          case "TIMEOUT":
+            setError("Unable to reach the server. Please try again.");
+            break;
+
+          case "TOO_MANY_REQUESTS":
+            setError("Too many requests. Please try again later.");
+            break;
+
+          default:
+            setError(caughtError.message);
+        }
+      } else {
+        setError("Unable to create your account. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -91,6 +176,8 @@ export function RegisterPage() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <RoleSelector value={form.role} onChange={changeRole} disabled={loading} />
+
         <Input
           label="Full name"
           name="fullName"
@@ -99,6 +186,7 @@ export function RegisterPage() {
           value={form.fullName}
           error={errors.fullName}
           onChange={(event) => updateField("fullName", event.target.value)}
+          disabled={loading}
           required
         />
 
@@ -111,8 +199,29 @@ export function RegisterPage() {
           value={form.email}
           error={errors.email}
           onChange={(event) => updateField("email", event.target.value)}
+          disabled={loading}
           required
         />
+
+        {form.role === "teacher" && (
+          <div>
+            <Input
+              label="Teacher invitation code"
+              name="invitationCode"
+              placeholder="Enter your invitation code"
+              value={form.invitationCode}
+              error={errors.invitationCode}
+              onChange={(event) => updateField("invitationCode", event.target.value)}
+              autoComplete="off"
+              disabled={loading}
+              required
+            />
+
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              An invitation is required to create a teacher account.
+            </p>
+          </div>
+        )}
 
         <PasswordInput
           label="Password"
@@ -122,6 +231,7 @@ export function RegisterPage() {
           value={form.password}
           error={errors.password}
           onChange={(event) => updateField("password", event.target.value)}
+          disabled={loading}
           required
         />
 
@@ -133,17 +243,18 @@ export function RegisterPage() {
           value={form.confirmPassword}
           error={errors.confirmPassword}
           onChange={(event) => updateField("confirmPassword", event.target.value)}
+          disabled={loading}
           required
         />
 
-        {message && (
-          <p role="status" className="rounded-md bg-surface px-4 py-3 text-sm text-muted">
-            {message}
+        {error && (
+          <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
           </p>
         )}
 
-        <Button type="submit" className="mt-3 w-full">
-          Create account
+        <Button type="submit" loading={loading} className="mt-3 w-full">
+          {loading ? "Creating your account..." : `Create ${form.role} account`}
         </Button>
       </form>
 

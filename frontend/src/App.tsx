@@ -14,19 +14,51 @@ import { QuizInsightsPage } from "./pages/QuizInsightsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { TimedArenaPage } from "./pages/TimedArenaPage";
 import { UserRole } from "./types/quizarena";
+import { AuthLoadingScreen } from "./components/AuthLoadingScreen";
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <AuthLoadingScreen />;
+  }
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+
   return <>{children}</>;
 }
 
 function RequireRole({ role, children }: { role: UserRole; children: ReactNode }) {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== role) return <Navigate to="/dashboard" replace />;
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.role !== role) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function RequireGuest({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return <>{children}</>;
 }
 
@@ -35,9 +67,23 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
 
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/login"
+        element={
+          <RequireGuest>
+            <LoginPage />
+          </RequireGuest>
+        }
+      />
 
-      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/register"
+        element={
+          <RequireGuest>
+            <RegisterPage />
+          </RequireGuest>
+        }
+      />
 
       <Route
         path="/dashboard"
@@ -86,11 +132,11 @@ function AppRoutes() {
       <Route
         path="/arena/:quizId"
         element={
-          <RequireAuth>
+          <RequireRole role="student">
             <AppShellLayout hideFooter showReadingProgress={false}>
               <TimedArenaPage />
             </AppShellLayout>
-          </RequireAuth>
+          </RequireRole>
         }
       />
 

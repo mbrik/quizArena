@@ -131,18 +131,32 @@ export function Navbar() {
     };
   }, []);
 
-  const handleToggleApiMode = () => {
+  const handleToggleApiMode = async () => {
     const next = !mockMode;
+
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Session cleanup failed:", error);
+    }
+
     setMockModeOverride(next);
     setMockMode(next);
-    window.location.reload();
+
+    window.location.replace("/login");
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setAccountOpen(false);
     setMobileOpen(false);
-    logout();
-    navigate("/login", { replace: true });
+
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Session cleanup failed:", error);
+    } finally {
+      navigate("/login", { replace: true });
+    }
   };
 
   const roleLabel = user?.role === "teacher" ? "Teacher" : "Student";

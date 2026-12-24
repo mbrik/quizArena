@@ -1,17 +1,26 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthLayout } from "../layouts/AuthLayout";
 import { Input } from "../components/ui/Input";
 import { PasswordInput } from "../components/ui/PasswordInput";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
+import { ApiError } from "../services/api/errors";
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const location = useLocation();
 
-  const [email, setEmail] = useState("");
+  const { login, sessionError } = useAuth();
+
+  const registrationState = location.state as {
+    registered?: boolean;
+    email?: string;
+  } | null;
+
+  const [email, setEmail] = useState(registrationState?.email ?? "");
+
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,8 +43,21 @@ export function LoginPage() {
       await login(email.trim(), password);
 
       navigate("/dashboard", { replace: true });
-    } catch {
-      setError("Unable to log in. Please check your credentials and try again.");
+    } catch (caughtError) {
+      if (caughtError instanceof ApiError) {
+        if (caughtError.status === 401) {
+          setError("Invalid email or password.");
+        } else if (
+          caughtError.code === "NETWORK_ERROR" ||
+          caughtError.code === "TIMEOUT"
+        ) {
+          setError("Unable to reach the server. Please try again.");
+        } else {
+          setError(caughtError.message);
+        }
+      } else {
+        setError("Unable to log in. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -52,6 +74,24 @@ export function LoginPage() {
           Enter your credentials to access your account.
         </p>
       </div>
+
+      {registrationState?.registered && (
+        <p
+          role="status"
+          className="mb-5 rounded-md bg-sage/50 px-4 py-3 text-sm text-forest"
+        >
+          Your account has been created successfully. You can now log in.
+        </p>
+      )}
+
+      {sessionError && (
+        <p
+          role="alert"
+          className="mb-5 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {sessionError}
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <Input
