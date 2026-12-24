@@ -70,6 +70,7 @@ export function LeaderboardPage() {
   const selectedQuizId = searchParams.get("quizId") || "";
 
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
+  const [quizzesReady, setQuizzesReady] = useState(false);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>("rank");
   const [loading, setLoading] = useState(true);
@@ -78,32 +79,76 @@ export function LeaderboardPage() {
   // Museum Honors Plaque Inspect Modal
   const [inspectedEntry, setInspectedEntry] = useState<LeaderboardEntry | null>(null);
   const closeModalBtnRef = useRef<HTMLButtonElement | null>(null);
+  const boardRequestIdRef = useRef(0);
 
   const podiumParallaxRef = useScrollParallax<HTMLElement>({
     amplitude: 10,
     smoothing: 0.12,
   });
 
-  const loadLeaderboard = useCallback(async () => {
+  const activeQuizId = useMemo(() => {
+    if (selectedQuizId && quizzes.some((q) => q.id === selectedQuizId)) {
+      return selectedQuizId;
+    }
+    return quizzes[0]?.id || "";
+  }, [quizzes, selectedQuizId]);
+
+  const loadQuizzes = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [quizList, board] = await Promise.all([
-        api.listQuizzes(false),
-        api.getLeaderboard(selectedQuizId || undefined),
-      ]);
+      const quizList = await api.listQuizzes(false);
       setQuizzes(quizList);
-      setEntries(board);
+      setQuizzesReady(true);
+      if (quizList.length === 0) {
+        setEntries([]);
+        setLoading(false);
+      }
     } catch (err) {
       setError(err);
-    } finally {
       setLoading(false);
     }
-  }, [selectedQuizId]);
+  }, []);
+
+  const loadBoard = useCallback(async (quizId: string) => {
+    const requestId = ++boardRequestIdRef.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const board = await api.getLeaderboard(quizId);
+      if (requestId !== boardRequestIdRef.current) return;
+      setEntries(board);
+    } catch (err) {
+      if (requestId !== boardRequestIdRef.current) return;
+      setError(err);
+    } finally {
+      if (requestId === boardRequestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
-    void loadLeaderboard();
-  }, [loadLeaderboard]);
+    void loadQuizzes();
+  }, [loadQuizzes]);
+
+  useEffect(() => {
+    if (!quizzesReady) return;
+    if (activeQuizId && selectedQuizId !== activeQuizId) {
+      setSearchParams({ quizId: activeQuizId }, { replace: true });
+    } else if (!activeQuizId && selectedQuizId) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [quizzesReady, activeQuizId, selectedQuizId, setSearchParams]);
+
+  useEffect(() => {
+    if (!quizzesReady || !activeQuizId) return;
+    void loadBoard(activeQuizId);
+  }, [quizzesReady, activeQuizId, loadBoard]);
+
+  useEffect(() => {
+    setInspectedEntry(null);
+  }, [activeQuizId]);
 
   useEffect(() => {
     if (!inspectedEntry) return;
@@ -115,9 +160,16 @@ export function LeaderboardPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [inspectedEntry]);
 
+  const handleRetry = useCallback(() => {
+    if (!quizzesReady || !activeQuizId) {
+      void loadQuizzes();
+    } else {
+      void loadBoard(activeQuizId);
+    }
+  }, [quizzesReady, activeQuizId, loadBoard, loadQuizzes]);
+
   const handleQuizFilter = (quizId: string) => {
     if (quizId) setSearchParams({ quizId });
-    else setSearchParams({});
   };
 
   const displayedEntries = useMemo(() => {
@@ -172,25 +224,29 @@ export function LeaderboardPage() {
           />
 
           <label htmlFor="leaderboard-quiz-filter" className="sr-only">
-            {t.leaderboard.allAssessments}
+            {t.leaderboard.colAssessment}
           </label>
           <select
             id="leaderboard-quiz-filter"
-            value={selectedQuizId}
+            value={activeQuizId}
+            disabled={quizzes.length === 0}
             onChange={(e) => handleQuizFilter(e.target.value)}
-            className="h-11 rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/10"
+            className="h-11 rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/10 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <option value="">{t.leaderboard.allAssessments}</option>
-            {quizzes.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.title}
-              </option>
-            ))}
+            {quizzes.length === 0 ? (
+              <option value="">{t.leaderboard.emptyTitle}</option>
+            ) : (
+              quizzes.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.title}
+                </option>
+              ))
+            )}
           </select>
         </div>
       </header>
 
-      {Boolean(error) && <ErrorBanner error={error} onRetry={loadLeaderboard} />}
+      {Boolean(error) && <ErrorBanner error={error} onRetry={handleRetry} />}
 
       {/* Flagship Asymmetric Honors Podium (Deep-Forest Champion Centerpiece) */}
       {!loading && topThree.length > 0 && (
@@ -213,9 +269,8 @@ export function LeaderboardPage() {
                   <PaperTiltCard
                     sheenTone="gold"
                     maxTilt={3.2}
-                    className={`surface-forest-editorial relative overflow-hidden rounded-2xl border border-forest-deep text-white shadow-[0_24px_56px_-28px_rgba(24,44,37,0.6)] ${
-                      mine ? "ring-2 ring-gold" : ""
-                    }`}
+                    className={`surface-forest-editorial relative overflow-hidden rounded-2xl border border-forest-deep text-white shadow-[0_24px_56px_-28px_rgba(24,44,37,0.6)] ${mine ? "ring-2 ring-gold" : ""
+                      }`}
                   >
                     <div className="h-1 w-full bg-gold" />
                     <EditorialBotanicalAccent className="absolute -top-6 -right-8 h-52 w-52 text-white/85" />
@@ -228,7 +283,7 @@ export function LeaderboardPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-2.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-3 py-0.5 text-[11px] font-semibold text-[#f4d799]">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-3 py-0.5 text-[11px] font-semibold text-[#f4d799]">
                             <Trophy size={11} aria-hidden="true" />
                             {t.leaderboard.championLabel}
                           </span>
@@ -285,9 +340,8 @@ export function LeaderboardPage() {
                 <PaperTiltCard
                   sheenTone={meta.sheen}
                   maxTilt={3}
-                  className={`surface-folio overflow-hidden rounded-2xl border bg-white transition-colors hover:border-border-strong ${meta.border} ${
-                    mine ? "ring-2 ring-forest/30" : ""
-                  }`}
+                  className={`surface-folio overflow-hidden rounded-2xl border bg-white transition-colors hover:border-border-strong ${meta.border} ${mine ? "ring-2 ring-forest/30" : ""
+                    }`}
                 >
                   <div className={`h-1 w-full ${meta.topRule}`} />
                   <button
@@ -399,9 +453,8 @@ export function LeaderboardPage() {
                     return (
                       <tr
                         key={`${entry.studentId}-${entry.quizId}-${entry.submittedAt}`}
-                        className={`transition-colors ${
-                          mine ? "bg-sage" : "hover:bg-canvas/75"
-                        }`}
+                        className={`transition-colors ${mine ? "bg-sage" : "hover:bg-canvas/75"
+                          }`}
                       >
                         <td className={`px-6 py-4.5 ${cellSticky}`}>
                           {meta ? (
@@ -479,9 +532,8 @@ export function LeaderboardPage() {
                 return (
                   <article
                     key={`mob-${entry.studentId}-${entry.quizId}-${entry.submittedAt}`}
-                    className={`rounded-xl border p-4 ${
-                      mine ? "border-forest/30 bg-sage/60" : "border-border bg-white"
-                    }`}
+                    className={`rounded-xl border p-4 ${mine ? "border-forest/30 bg-sage/60" : "border-border bg-white"
+                      }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -563,11 +615,10 @@ export function LeaderboardPage() {
               </div>
 
               <div
-                className={`relative my-6 flex justify-center overflow-hidden rounded-xl border py-8 ${
-                  inspectedEntry.rank === 1
+                className={`relative my-6 flex justify-center overflow-hidden rounded-xl border py-8 ${inspectedEntry.rank === 1
                     ? "surface-forest-editorial border-forest-deep"
                     : "border-border bg-canvas"
-                }`}
+                  }`}
               >
                 {inspectedEntry.rank === 1 && (
                   <EditorialBotanicalAccent className="absolute -top-6 -right-6 h-44 w-44 text-white/80" />
