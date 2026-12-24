@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.api.v1.auth import router as auth_router
+from app.api.v1.endpoints.attempts import router as attempts_router
 from app.api.v1.endpoints.questions import router as questions_router
 from app.api.v1.endpoints.quizzes import router as quizzes_router
 from app.core.security import hash_password
@@ -104,6 +105,7 @@ def quiz_context():
 
     app = FastAPI()
     app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(attempts_router, prefix="/api/v1")
     app.include_router(quizzes_router, prefix="/api/v1")
     app.include_router(questions_router, prefix="/api/v1")
 
@@ -487,3 +489,54 @@ def test_student_cannot_delete_question(quiz_context):
     )
 
     assert response.status_code == 403
+
+
+def test_student_can_start_attempt_once(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "student@example.com", "student-password")
+    headers = auth_headers(token)
+
+    url = f"/api/v1/quizzes/{ids['published_quiz']}/attempts"
+
+    first = client.post(url, headers=headers)
+    assert first.status_code == 201
+
+    second = client.post(url, headers=headers)
+    assert second.status_code == 409
+    assert second.json()["detail"]["code"] == "ATTEMPT_ACTIVE"
+    assert second.json()["detail"]["attemptId"] == first.json()["attemptId"]
+
+
+def test_student_cannot_start_attempt_for_draft_quiz(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "student@example.com", "student-password")
+
+    response = client.post(
+        f"/api/v1/quizzes/{ids['draft_quiz']}/attempts",
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "QUIZ_NOT_OPEN"
+
+
+def test_teacher_cannot_start_attempt(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "teacher@example.com", "teacher-password")
+
+    response = client.post(
+        f"/api/v1/quizzes/{ids['published_quiz']}/attempts",
+        headers=auth_headers(token),
+    )
+
+    assert response.status_code == 403
+
+
+def test_unauthenticated_user_cannot_start_attempt(quiz_context):
+    client, ids = quiz_context
+
+    response = client.post(
+        f"/api/v1/quizzes/{ids['published_quiz']}/attempts",
+    )
+
+    assert response.status_code == 401
