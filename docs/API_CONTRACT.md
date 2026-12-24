@@ -1,6 +1,6 @@
 # QuizArena — Frontend / Backend API Contract
 
-**Version:** 1.2 — Target implementation specification  
+**Version:** 1.3 — Target implementation specification  
 **Maintainer:** Younes-RG (Frontend)  
 **Integration branch:** `develop`  
 **Scope:** Project 8, Software Engineering 2026
@@ -23,6 +23,7 @@ All paths except `/health` are relative to `/api/v1`. T = teacher; S = student; 
 | Method | Path | Access | Success |
 |---|---|---|---|
 | GET | `/health` | Public | 200 |
+| POST | `/auth/register` | Public | 201 |
 | POST | `/auth/login` | Public | 200 |
 | GET | `/auth/me` | A | 200 |
 | GET | `/quizzes` | A | 200 |
@@ -44,6 +45,23 @@ All paths except `/health` are relative to `/api/v1`. T = teacher; S = student; 
 
 ## 3. Authentication and authorization
 
+### POST /auth/register
+
+Student request:
+```json
+{"fullName":"Ahmed Benali","email":"ahmed@example.com","password":"<password>","role":"student"}
+```
+Teacher request:
+```json
+{"fullName":"Amine Benali","email":"amine@example.com","password":"<password>","role":"teacher","invitationCode":"<invitation-code>"}
+```
+Response 201:
+```json
+{"id":"user-id","fullName":"Amine Benali","email":"amine@example.com","role":"teacher"}
+```
+
+Both roles can register. Validate a trimmed name of 2–100 characters, valid normalized email, password of 8–128 characters (without trimming), and role student or teacher. Email uniqueness is enforced in the database. Passwords are hashed using Argon2id. Confirmation is frontend-only. Student registration omits invitationCode; teacher registration requires it. The backend grants teacher privileges only after validating an unused, unexpired invitation. Generate high-entropy individual codes through a restricted backend management command; store only hashes, expiration and consumption metadata. Account creation and invitation consumption occur atomically with concurrency protection. Invalid, expired or consumed codes return 403 INVALID_INVITATION_CODE; duplicate email returns 409 EMAIL_ALREADY_EXISTS; invalid fields return 422; rate-limited requests return 429 TOO_MANY_REQUESTS. Never log passwords or invitation codes. No public invitation creation endpoint or administrator UI is required. Successful registration redirects to login; no JWT is returned. Mock mode simulates these rules with distinct accounts and development-only invitations; production builds exclude these fixtures.
+
 ### POST /auth/login
 
 Request:
@@ -59,7 +77,7 @@ Roles are `teacher` and `student`. The backend verifies password hashes and issu
 
 ### GET /auth/me
 
-Returns the same user object without an envelope. The frontend validates its stored session on startup in Live mode. A protected-route 401 clears the session and requests login; 403 displays access denied without logging out. Network failure does not silently authenticate the user. Logout clears the local session; it does not revoke an issued JWT. No refresh token or public registration is required for the MVP. Demo users are seeded by the backend.
+Returns the same user object without an envelope. The frontend validates its stored session on startup in Live mode. A protected-route 401 clears the session and requests login; 403 displays access denied without logging out. Network failure does not silently authenticate the user. Logout clears the local session; it does not revoke an issued JWT. No refresh token is required for the MVP. Public student registration and invitation-based teacher registration are required. Demo users are seeded by the backend.
 
 ## 4. Quiz and question management
 
@@ -180,12 +198,12 @@ Response 200:
 
 ## 7. Leaderboard
 
-GET `/leaderboard` or `/leaderboard?quiz_id=quiz-id` returns an array:
+GET `/leaderboard?quiz_id=quiz-id` returns an array. The quiz_id UUID query parameter is mandatory; missing or malformed values return 422. Unknown or draft quizzes return 404. There is no global ranking.
 ```json
 [{"rank":1,"studentId":"student-id","studentName":"Demo Student","quizId":"quiz-id","quizTitle":"Python Basics","weightedScore":10,"maxPoints":10,"accuracyPercent":100,"completionSeconds":74,"submittedAt":"2026-12-23T12:01:14Z"}]
 ```
 
-Only submitted attempts from published or closed quizzes are included; closing preserves leaderboard entries. Each student has at most one submitted attempt per quiz. Order entries by weighted score descending, completion duration ascending, submission timestamp ascending, then attempt UUID ascending. For a quiz-specific ranking, assign sequential ranks using this order. The global view orders submitted entries by normalized score percentage descending, then duration, timestamp and UUID ascending, with sequential ranks. The backend computes all rankings. Empty results return `[]`. Public results expose display names, not emails, answer keys or credentials.
+Only submitted attempts from published or closed quizzes are included; closing preserves leaderboard entries. Each student has at most one submitted attempt per quiz. Order entries by weighted score descending, completion duration ascending, submission timestamp ascending, then attempt UUID ascending. Assign sequential ranks within the requested quiz only. Never combine entries from different quizzes. The frontend route is `/leaderboard/:quizId`; any leaderboard navigation without a quiz ID displays a quiz selector, not a global ranking. The backend computes all rankings. Empty results return `[]`. Public results expose display names, not emails, answer keys or credentials.
 
 ## 8. Health and error handling
 
@@ -199,6 +217,7 @@ GET `/health` preserves the existing fields `status`, `service`, `version`, `env
 | 404 | Missing resource | Not-found state |
 | 409 | Conflict | Explain conflict; recover result where applicable |
 | 500 | Internal error | Generic error; no stack traces |
+| 429 | Rate limited | Show retry guidance |
 | 502 / 503 / 504 | Unavailable | Explicit retry option |
 | No HTTP response | Network failure | Network error; no simulated success |
 
@@ -207,7 +226,7 @@ Support FastAPI string `detail` and validation arrays containing `loc`, `msg`, `
 {"detail":{"code":"ATTEMPT_EXPIRED","message":"The attempt deadline has passed."}}
 ```
 
-Stable attempt conflict codes: `ATTEMPT_EXPIRED`, `ALREADY_SUBMITTED`, `ATTEMPT_ACTIVE`, `ATTEMPT_LIMIT_REACHED`, `ATTEMPT_NOT_ACTIVE`, `ATTEMPT_NOT_FINISHED`. Quiz conflicts use `QUIZ_NOT_OPEN` and `QUIZ_STATE_CONFLICT`. The adapter handles all detail formats and empty 204 responses. Live errors never trigger an automatic fallback to Mock. POST requests are not automatically retried without idempotency guarantees.
+Registration errors use structured detail with `INVALID_INVITATION_CODE`, `EMAIL_ALREADY_EXISTS` or `TOO_MANY_REQUESTS` as applicable. Stable attempt conflict codes: `ATTEMPT_EXPIRED`, `ALREADY_SUBMITTED`, `ATTEMPT_ACTIVE`, `ATTEMPT_LIMIT_REACHED`, `ATTEMPT_NOT_ACTIVE`, `ATTEMPT_NOT_FINISHED`. Quiz conflicts use `QUIZ_NOT_OPEN` and `QUIZ_STATE_CONFLICT`. The adapter handles all detail formats and empty 204 responses. Live errors never trigger an automatic fallback to Mock. POST requests are not automatically retried without idempotency guarantees.
 
 ## 9. Frontend implementation rules
 
@@ -225,6 +244,7 @@ Source baseline: `main` e78a416, `feat` d934c51, `feat-auth-rbac` 5d21188, profe
 |---|---|---|
 | Health | Implemented | Preserve compatibility |
 | Login | Implemented in auth branch | Integrate and test; add `/auth/me` |
+| Registration | Frontend form only | Implement both roles and atomic invitation consumption |
 | Quiz list/detail/update/delete | Routes in main, not registered; snake_case DTOs | Integrate with authorization and target DTOs |
 | Quiz creation/questions | Models and schemas partially present | Implement atomic creation, question routes and scoring/selection settings |
 | Attempts/results | Frontend mock and database models | Implement server timing, snapshots, scoring, correction and recovery |
@@ -236,6 +256,8 @@ The backend will update database migrations, services, routes and OpenAPI. Befor
 ### Acceptance checklist
 
 - [ ] OpenAPI and TypeScript DTOs match the contract; all examples parse and nullable fields are handled.
+- [ ] Student and teacher registration, duplicate email, invalid/expired/used invitation, concurrent invitation redemption, password hashing and rate limiting are tested.
+- [ ] Leaderboard requires quiz_id, rejects invalid or missing IDs, and never includes entries from another quiz.
 - [ ] Valid/invalid login, expired JWT, teacher/student roles and ownership are tested.
 - [ ] Quiz creation, editing, publication, permanent closure, deletion restrictions and question validation work.
 - [ ] Difficulty sampling, weighted scoring, unanswered answers and negative scores are tested.
