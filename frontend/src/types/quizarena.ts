@@ -26,7 +26,8 @@ export interface QuizSummary {
   status?: QuizStatus;
   difficulty?: QuestionDifficulty;
   createdBy: string;
-  coverImageUrl?: string;
+  createdById?: string;
+  coverImageUrl?: string | null;
   createdAt?: string;
 }
 

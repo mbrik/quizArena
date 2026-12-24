@@ -218,7 +218,7 @@ interface MockActiveAttempt {
   submitted: boolean;
 }
 
-const mockQuizzes: MockStoredQuiz[] = [
+const seedMockQuizzes: MockStoredQuiz[] = [
   {
     id: "quiz-gl-2026",
     title: "Software Engineering & Web Architecture",
@@ -494,6 +494,50 @@ const mockQuizzes: MockStoredQuiz[] = [
     ],
   },
 ];
+
+const MOCK_QUIZZES_STORAGE_KEY = "quizarena_mock_quizzes_v1";
+
+function loadMockQuizzes(): MockStoredQuiz[] {
+  try {
+    const raw = localStorage.getItem(MOCK_QUIZZES_STORAGE_KEY);
+
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+
+      if (Array.isArray(parsed)) {
+        return parsed as MockStoredQuiz[];
+      }
+    }
+  } catch {
+    console.warn("Unable to load stored mock quizzes.");
+  }
+
+  return structuredClone(seedMockQuizzes);
+}
+
+const mockQuizzes = loadMockQuizzes();
+
+function persistMockQuizzes(): void {
+  localStorage.setItem(MOCK_QUIZZES_STORAGE_KEY, JSON.stringify(mockQuizzes));
+}
+
+async function requireOwnedMockQuiz(quizId: string): Promise<MockStoredQuiz> {
+  const { mockIdentity } = await import("../services/mock/identity.mock");
+
+  const teacher = await mockIdentity.requireRole("teacher");
+
+  const quiz = mockQuizzes.find((item) => item.id === quizId);
+
+  if (!quiz) {
+    throw new ApiClientError(404, "NOT_FOUND", "Quiz not found.");
+  }
+
+  if (quiz.createdById !== teacher.id) {
+    throw new ApiClientError(403, "FORBIDDEN", "You do not own this quiz.");
+  }
+
+  return quiz;
+}
 
 const mockLeaderboard: LeaderboardEntry[] = [
   {
@@ -849,30 +893,63 @@ export const api = {
   async listQuizzes(includeDrafts = false): Promise<QuizSummary[]> {
     if (isMockModeEnabled()) {
       await delay(260);
-      return mockQuizzes.filter((q) => includeDrafts || q.isPublished).map(toQuizSummary);
+
+      const { mockIdentity } = await import("../services/mock/identity.mock");
+
+      const user = await mockIdentity.requireUser();
+
+      if (user.role === "teacher") {
+        return mockQuizzes
+          .filter(
+            (quiz) => quiz.createdById === user.id && (includeDrafts || quiz.isPublished),
+          )
+          .map(toQuizSummary);
+      }
+
+      return mockQuizzes
+        .filter((quiz) => quiz.isPublished && quiz.status !== "closed")
+        .map(toQuizSummary);
     }
-    return liveRequest<QuizSummary[]>("/api/v1/quizzes", { method: "GET" });
+
+    return liveRequest<QuizSummary[]>("/api/v1/quizzes", {
+      method: "GET",
+    });
   },
 
   async getQuiz(quizId: string): Promise<QuizSummary> {
     if (isMockModeEnabled()) {
       await delay(180);
-      const found = mockQuizzes.find((q) => q.id === quizId);
-      if (!found) {
+
+      const { mockIdentity } = await import("../services/mock/identity.mock");
+
+      const user = await mockIdentity.requireUser();
+
+      if (user.role === "teacher") {
+        const quiz = await requireOwnedMockQuiz(quizId);
+
+        return toQuizSummary(quiz);
+      }
+
+      const quiz = mockQuizzes.find(
+        (item) => item.id === quizId && item.isPublished && item.status !== "closed",
+      );
+
+      if (!quiz) {
         throw new ApiClientError(404, "NOT_FOUND", "Quiz not found.");
       }
-      return toQuizSummary(found);
+
+      return toQuizSummary(quiz);
     }
+
     return liveRequest<QuizSummary>(`/api/v1/quizzes/${quizId}`, { method: "GET" });
   },
 
   async getQuizQuestions(quizId: string): Promise<AuthorQuestionInput[]> {
     if (isMockModeEnabled()) {
       await delay(200);
-      const found = mockQuizzes.find((q) => q.id === quizId);
-      if (!found) {
-        throw new ApiClientError(404, "NOT_FOUND", "Quiz not found.");
-      }
+
+      const found = await requireOwnedMockQuiz(quizId);
+
       return found.questions.map((q) => {
         const correctIdx = Math.max(
           0,
@@ -909,9 +986,13 @@ export const api = {
     coverImageUrl?: string;
     questions: AuthorQuestionInput[];
   }): Promise<QuizSummary> {
-    const publish = payload.isPublished ?? true;
+    const publish = payload.isPublished ?? false;
     if (isMockModeEnabled()) {
       await delay(340);
+      const { mockIdentity } = await import("../services/mock/identity.mock");
+
+      const teacher = await mockIdentity.requireRole("teacher");
+
       if (!payload.title.trim()) {
         throw new ApiClientError(400, "BAD_REQUEST", "A quiz title is required.");
       }
@@ -922,7 +1003,7 @@ export const api = {
           "At least one valid question is required to publish a quiz.",
         );
       }
-      const id = `quiz-${Date.now()}`;
+      const id = crypto.randomUUID();
       const totalPoints = payload.questions.reduce((acc, q) => acc + q.weight, 0);
       const created: MockStoredQuiz = {
         id,
@@ -935,7 +1016,8 @@ export const api = {
         isPublished: publish,
         status: publish ? "published" : "draft",
         difficulty: computeQuizDifficulty(payload.questions),
-        createdBy: "Prof. Amine Benali",
+        createdBy: teacher.fullName,
+        createdById: teacher.id,
         createdAt: new Date().toISOString(),
         coverImageUrl: payload.coverImageUrl,
         questions: payload.questions.map((q, idx) => ({
@@ -953,6 +1035,8 @@ export const api = {
         })),
       };
       mockQuizzes.unshift(created);
+      persistMockQuizzes();
+
       return toQuizSummary(created);
     }
 
@@ -980,6 +1064,8 @@ export const api = {
   ): Promise<QuizSummary> {
     if (isMockModeEnabled()) {
       await delay(300);
+      await requireOwnedMockQuiz(quizId);
+
       const idx = mockQuizzes.findIndex((q) => q.id === quizId);
       if (idx === -1) {
         throw new ApiClientError(404, "NOT_FOUND", "Quiz not found.");
@@ -1016,6 +1102,8 @@ export const api = {
         questions: nextQuestions,
       };
       mockQuizzes[idx] = updated;
+      persistMockQuizzes();
+
       return toQuizSummary(updated);
     }
 
@@ -1036,11 +1124,18 @@ export const api = {
   async deleteQuiz(quizId: string): Promise<void> {
     if (isMockModeEnabled()) {
       await delay(260);
+
+      await requireOwnedMockQuiz(quizId);
+
       const idx = mockQuizzes.findIndex((q) => q.id === quizId);
+
       if (idx === -1) {
         throw new ApiClientError(404, "NOT_FOUND", "Quiz not found.");
       }
+
       mockQuizzes.splice(idx, 1);
+      persistMockQuizzes();
+
       return;
     }
 
@@ -1059,7 +1154,7 @@ export const api = {
       description: source.description,
       category: source.category,
       durationSeconds: source.durationSeconds,
-      coverImageUrl: source.coverImageUrl,
+      coverImageUrl: source.coverImageUrl ?? undefined,
       isPublished: false,
       questions,
     });
