@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Logo } from "./Logo";
-
+import { ApiModeSwitch } from "./ui/ApiModeSwitch";
 const navigation = [
   { label: "Features", href: "/#features" },
   { label: "For teachers", href: "/#teachers" },
@@ -33,6 +33,8 @@ export function LandingNavbar() {
         </div>
 
         <div className="hidden items-center gap-6 lg:flex">
+          <ApiModeSwitch />
+
           <Link to="/login" className="text-sm font-semibold text-ink">
             Log in
           </Link>
@@ -73,7 +75,7 @@ export function LandingNavbar() {
               {item.label}
             </a>
           ))}
-
+          <ApiModeSwitch />
           <Link to="/login" onClick={() => setMenuOpen(false)}>
             Log in
           </Link>

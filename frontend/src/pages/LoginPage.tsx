@@ -7,7 +7,9 @@ import { PasswordInput } from "../components/ui/PasswordInput";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../services/api/errors";
-
+import { BookOpen, GraduationCap } from "lucide-react";
+import { demoAccounts } from "../config/demoAccounts";
+import { isMockModeEnabled } from "../lib/api";
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,6 +26,15 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const showDemoAccounts = import.meta.env.DEV && isMockModeEnabled();
+
+  function fillDemoAccount(account: keyof typeof demoAccounts) {
+    const demo = demoAccounts[account];
+
+    setEmail(demo.email);
+    setPassword(demo.password);
+    setError("");
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -125,6 +136,50 @@ export function LoginPage() {
           {loading ? "Logging in..." : "Log in"}
         </Button>
       </form>
+
+      {showDemoAccounts && (
+        <div className="mt-7">
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+
+            <span className="text-xs text-muted">Try a demo account</span>
+
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => fillDemoAccount("student")}
+              className="flex flex-col items-start gap-2 rounded-lg border border-border p-3 text-left transition-colors hover:border-forest hover:bg-sage/30 disabled:opacity-50"
+            >
+              <BookOpen size={20} className="text-forest" />
+
+              <span className="text-sm font-semibold text-ink">Student demo</span>
+
+              <span className="text-xs text-muted">Explore and take quizzes</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => fillDemoAccount("teacher")}
+              className="flex flex-col items-start gap-2 rounded-lg border border-border p-3 text-left transition-colors hover:border-forest hover:bg-sage/30 disabled:opacity-50"
+            >
+              <GraduationCap size={20} className="text-forest" />
+
+              <span className="text-sm font-semibold text-ink">Teacher demo</span>
+
+              <span className="text-xs text-muted">Create and manage quizzes</span>
+            </button>
+          </div>
+
+          <p className="mt-3 text-center text-xs text-muted">
+            Demo accounts use local Mock data.
+          </p>
+        </div>
+      )}
 
       <p className="mt-8 text-center text-sm text-muted">
         Don't have an account?{" "}

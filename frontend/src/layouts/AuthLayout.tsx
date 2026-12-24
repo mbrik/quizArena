@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "../components/Logo";
 import authImage from "../assets/images/auth-portrait.png";
-
+import { ApiModeSwitch } from "../components/ui/ApiModeSwitch";
 interface AuthLayoutProps {
   children: ReactNode;
 }
@@ -13,9 +13,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     <div className="grid min-h-dvh bg-white lg:grid-cols-2">
       {/* Form side */}
       <div className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <Logo />
-
+          <ApiModeSwitch />
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink"

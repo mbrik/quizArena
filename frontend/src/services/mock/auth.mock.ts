@@ -9,7 +9,7 @@ import { ApiError } from "../api/errors";
 import { mockDatabase, type MockAccount } from "./database";
 
 import { createSalt, hashMockPassword, verifyMockPassword } from "./password.mock";
-
+import { ensureDemoAccounts } from "./seed.mock";
 const SESSION_DURATION_MS = 60 * 60 * 1000;
 
 function toPublicUser(account: MockAccount): User {
@@ -22,6 +22,8 @@ function toPublicUser(account: MockAccount): User {
 }
 
 async function register(data: RegistrationRequest): Promise<User> {
+  await ensureDemoAccounts();
+
   const errors = validateRegistration(data);
 
   if (Object.keys(errors).length > 0) {
@@ -84,6 +86,8 @@ async function register(data: RegistrationRequest): Promise<User> {
 }
 
 async function login(data: LoginRequest): Promise<AuthSession> {
+  await ensureDemoAccounts();
+
   const email = normalizeEmail(data.email);
 
   const database = mockDatabase.load();
