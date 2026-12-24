@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Activity,
+  ArrowRight,
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
@@ -14,15 +14,18 @@ import {
   Plus,
   Search,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
 import { ErrorBanner } from "../ErrorBanner";
-import { TableSkeleton } from "../LoadingSkeleton";
+import { LedgerStatsSkeleton, TableSkeleton } from "../LoadingSkeleton";
+import { CountUp } from "../ui/CountUp";
+import { EmptyState } from "../ui/EmptyState";
+import { Reveal } from "../ui/Reveal";
+import { SlidingTabs } from "../ui/SlidingTabs";
 import { useAuth } from "../../context/AuthContext";
-import { useCountUp } from "../../hooks/useCountUp";
+import { useScrollParallax } from "../../hooks/useScrollScrub";
 import { api } from "../../lib/api";
-import { HealthStatus, LeaderboardEntry, QuizSummary } from "../../types/quizarena";
+import { LeaderboardEntry, QuizSummary } from "../../types/quizarena";
 
 type StatusFilter = "all" | "published" | "draft";
 
@@ -37,7 +40,6 @@ export function TeacherDashboard() {
   const { user } = useAuth();
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [health, setHealth] = useState<HealthStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,18 +50,21 @@ export function TeacherDashboard() {
   const [deleteTarget, setDeleteTarget] = useState<QuizSummary | null>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
 
+  const headerCtaRef = useScrollParallax<HTMLDivElement>({
+    amplitude: 8,
+    smoothing: 0.12,
+  });
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [quizList, board, healthRes] = await Promise.all([
+      const [quizList, board] = await Promise.all([
         api.listQuizzes(true),
         api.getLeaderboard().catch(() => []),
-        api.checkHealth().catch(() => null),
       ]);
       setQuizzes(quizList);
       setLeaderboard(board);
-      setHealth(healthRes);
     } catch (err) {
       setError(err);
     } finally {
@@ -71,7 +76,6 @@ export function TeacherDashboard() {
     void loadData();
   }, [loadData]);
 
-  // Modal accessibility: focus cancel button & close on Escape
   useEffect(() => {
     if (!deleteTarget) return;
     cancelDeleteRef.current?.focus();
@@ -84,7 +88,6 @@ export function TeacherDashboard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [deleteTarget]);
 
-  // Group submissions per quiz
   const statsByQuiz = useMemo(() => {
     const map = new Map<string, { count: number; avgAccuracy: number }>();
     const grouped = new Map<string, LeaderboardEntry[]>();
@@ -118,10 +121,15 @@ export function TeacherDashboard() {
     );
   }, [leaderboard]);
 
-  const animatedPublished = useCountUp(publishedCount, 420);
-  const animatedDrafts = useCountUp(draftCount, 380);
-  const animatedSubmissions = useCountUp(totalSubmissions, 460);
-  const animatedAvg = useCountUp(averageClassScore, 500);
+  const statusTabs = useMemo(
+    () =>
+      [
+        { id: "all" as const, label: "All assessments", count: quizzes.length },
+        { id: "published" as const, label: "Published", count: publishedCount },
+        { id: "draft" as const, label: "Draft", count: draftCount },
+      ] as const,
+    [draftCount, publishedCount, quizzes.length],
+  );
 
   const filteredQuizzes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -175,104 +183,102 @@ export function TeacherDashboard() {
   const displayName = user?.fullName ?? "Instructor";
 
   return (
-    <main className="mx-auto max-w-7xl space-y-10 px-5 py-10 sm:px-6 lg:px-10">
-      {/* Editorial Header */}
-      <header className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-8">
-        <div>
-          <p className="text-xs font-semibold tracking-widest text-muted uppercase">
-            Instructor Workspace
+    <main className="mx-auto max-w-7xl space-y-14 px-5 py-12 sm:px-6 lg:px-10">
+      {/* Open Editorial Instructor Masthead */}
+      <header className="grid gap-8 lg:grid-cols-12 lg:items-end">
+        <div className="lg:col-span-7">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-ink-soft uppercase">
+            Instructor Studio · {displayName}
           </p>
-          <h1 className="font-display mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-[42px]">
+          <h1 className="font-display mt-3.5 text-4xl leading-[1.08] font-semibold tracking-tight text-ink sm:text-5xl lg:text-[54px]">
             Assessments &amp; <span className="italic text-forest">authoring.</span>
           </h1>
-          <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-            Signed in as <span className="font-medium text-ink">{displayName}</span>.
-            Author weighted quizzes, validate bulk imports, and track class performance.
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-ink-soft">
+            Compose weighted evaluations, validate CSV/JSON question banks, and examine
+            class performance from one calm workspace.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {health && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-sage px-3 py-1.5 text-xs font-medium text-forest">
-              <Activity size={13} aria-hidden="true" />
-              API {health.status} · {health.environment}
-            </span>
-          )}
+        <div
+          ref={headerCtaRef}
+          className="flex flex-wrap items-center gap-3.5 lg:col-span-5 lg:justify-end"
+        >
           <Link
             to="/builder"
-            className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 focus-visible:ring-offset-2"
+            className="btn-press cta-glide inline-flex min-h-12 items-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
           >
             <Plus size={16} strokeWidth={2} aria-hidden="true" />
             Create quiz
-            <ArrowUpRight size={15} aria-hidden="true" />
+            <ArrowUpRight
+              size={16}
+              className="cta-arrow cta-arrow-ne"
+              aria-hidden="true"
+            />
+          </Link>
+          <Link
+            to="/leaderboard"
+            className="group inline-flex min-h-12 items-center gap-2 rounded-lg border border-border-strong bg-white px-5 py-3 text-sm font-semibold text-ink transition-colors hover:border-ink/40 hover:bg-canvas"
+          >
+            Leaderboard
+            <ArrowRight size={15} className="cta-arrow cta-arrow-e" aria-hidden="true" />
           </Link>
         </div>
       </header>
 
-      {/* Summary Metrics Strip */}
-      <section aria-label="Instructor overview metrics">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-xl border border-border bg-white p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-muted">
-              <span>Published Quizzes</span>
-              <CheckCircle2
-                size={16}
-                strokeWidth={1.6}
-                className="text-forest"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="tabular-num mt-3 font-mono text-2xl font-semibold text-ink sm:text-3xl">
-              {animatedPublished}
-            </p>
-          </div>
+      {/* Open Book-Press KPI Masthead */}
+      <Reveal>
+        <section aria-label="Instructor overview metrics">
+          {loading ? (
+            <LedgerStatsSkeleton />
+          ) : (
+            <div className="grid grid-cols-2 divide-y divide-ink/10 border-y border-ink/15 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="py-6 pe-6">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
+                  Published
+                </p>
+                <p className="tabular-num font-display mt-2.5 text-3xl font-semibold text-ink sm:text-4xl">
+                  <CountUp value={publishedCount} durationMs={420} />
+                </p>
+                <p className="mt-1 text-xs text-ink-soft">Live for students</p>
+              </div>
 
-          <div className="rounded-xl border border-border bg-white p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-muted">
-              <span>Drafts</span>
-              <FileText
-                size={16}
-                strokeWidth={1.6}
-                className="text-ochre"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="tabular-num mt-3 font-mono text-2xl font-semibold text-ink sm:text-3xl">
-              {animatedDrafts}
-            </p>
-          </div>
+              <div className="py-6 ps-6 lg:px-8">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
+                  Drafts
+                </p>
+                <p className="tabular-num font-display mt-2.5 text-3xl font-semibold text-ochre sm:text-4xl">
+                  <CountUp value={draftCount} durationMs={380} />
+                </p>
+                <p className="mt-1 text-xs text-ink-soft">Unpublished works</p>
+              </div>
 
-          <div className="rounded-xl border border-border bg-white p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-muted">
-              <span>Total Submissions</span>
-              <Users
-                size={16}
-                strokeWidth={1.6}
-                className="text-forest"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="tabular-num mt-3 font-mono text-2xl font-semibold text-ink sm:text-3xl">
-              {animatedSubmissions}
-            </p>
-          </div>
+              <div className="py-6 pe-6 lg:px-8">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
+                  Submissions
+                </p>
+                <p className="tabular-num font-display mt-2.5 text-3xl font-semibold text-ink sm:text-4xl">
+                  <CountUp value={totalSubmissions} durationMs={460} />
+                </p>
+                <p className="mt-1 text-xs text-ink-soft">Graded student attempts</p>
+              </div>
 
-          <div className="rounded-xl border border-border bg-white p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-muted">
-              <span>Average Class Score</span>
-              <BarChart3
-                size={16}
-                strokeWidth={1.6}
-                className="text-gold"
-                aria-hidden="true"
-              />
+              <div className="py-6 ps-6 lg:ps-8">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
+                  Class Average
+                </p>
+                <p className="tabular-num font-display mt-2.5 text-3xl font-semibold text-forest sm:text-4xl">
+                  {totalSubmissions > 0 ? (
+                    <CountUp value={averageClassScore} suffix="%" durationMs={500} />
+                  ) : (
+                    "—"
+                  )}
+                </p>
+                <p className="mt-1 text-xs text-ink-soft">Mean accuracy across class</p>
+              </div>
             </div>
-            <p className="tabular-num mt-3 font-mono text-2xl font-semibold text-ink sm:text-3xl">
-              {totalSubmissions > 0 ? `${animatedAvg}%` : "—"}
-            </p>
-          </div>
-        </div>
-      </section>
+          )}
+        </section>
+      </Reveal>
 
       {Boolean(error) && <ErrorBanner error={error} onRetry={loadData} />}
 
@@ -290,378 +296,378 @@ export function TeacherDashboard() {
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss notification"
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-forest/80 hover:bg-forest/10"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-forest/80 hover:bg-forest/10"
           >
             <X size={14} />
           </button>
         </div>
       )}
 
-      {/* Quiz Management Table / List */}
-      <section aria-labelledby="quiz-library-heading" className="space-y-5">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2
-              id="quiz-library-heading"
-              className="font-display text-2xl font-semibold text-ink"
-            >
-              Quiz library
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Edit questions, preview the timed student flow, or inspect class score
-              distributions.
-            </p>
-          </div>
-
-          <div className="relative w-full md:w-72">
-            <label htmlFor="teacher-quiz-search" className="sr-only">
-              Search quizzes
-            </label>
-            <Search
-              size={16}
-              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
-              aria-hidden="true"
-            />
-            <input
-              id="teacher-quiz-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search title or topic…"
-              className="h-11 w-full rounded-lg border border-border bg-white pr-4 pl-10 text-sm text-ink outline-none transition-colors placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/10"
-            />
-          </div>
-        </div>
-
-        {/* Status Filter Tabs */}
-        <div
-          role="tablist"
-          aria-label="Filter quizzes by status"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {(
-            [
-              { id: "all", label: "All", count: quizzes.length },
-              { id: "published", label: "Published", count: publishedCount },
-              { id: "draft", label: "Draft", count: draftCount },
-            ] as const
-          ).map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 ${
-                  active
-                    ? "border-brand bg-brand text-white"
-                    : "border-border bg-white text-muted hover:border-ink/30 hover:text-ink"
-                }`}
+      {/* Structured Quiz Management Ledger */}
+      <Reveal delayMs={60}>
+        <section aria-labelledby="quiz-library-heading" className="space-y-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.14em] text-ink-soft uppercase">
+                Course Ledger
+              </p>
+              <h2
+                id="quiz-library-heading"
+                className="font-display mt-1.5 text-3xl font-semibold text-ink"
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`tabular-num font-mono text-[11px] ${
-                    active ? "text-white/80" : "text-muted"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {loading ? (
-          <TableSkeleton rows={4} />
-        ) : filteredQuizzes.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-white p-12 text-center">
-            <FileText
-              size={26}
-              strokeWidth={1.5}
-              className="mx-auto text-muted"
-              aria-hidden="true"
-            />
-            <p className="mt-3 text-sm font-semibold text-ink">
-              {quizzes.length === 0
-                ? "No quizzes created yet"
-                : "No quizzes match your current filter"}
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {quizzes.length === 0
-                ? "Start by authoring a timed assessment or importing a CSV/JSON bank."
-                : "Try clearing your search query or switching to All."}
-            </p>
-            <div className="mt-5 flex justify-center gap-2.5">
-              {(searchQuery || statusFilter !== "all") && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setStatusFilter("all");
-                  }}
-                  className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-border bg-white px-4 text-xs font-semibold text-ink hover:bg-surface"
-                >
-                  Reset filters
-                </button>
-              )}
-              <Link
-                to="/builder"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover"
-              >
-                <Plus size={14} aria-hidden="true" />
-                Create quiz
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className="hidden overflow-hidden rounded-xl border border-border bg-white md:block">
-              <table className="w-full border-collapse text-start text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-canvas text-xs font-medium text-muted">
-                    <th scope="col" className="px-6 py-3.5 text-start font-medium">
-                      Assessment
-                    </th>
-                    <th scope="col" className="px-4 py-3.5 text-start font-medium">
-                      Topic
-                    </th>
-                    <th scope="col" className="px-4 py-3.5 text-start font-medium">
-                      Questions
-                    </th>
-                    <th scope="col" className="px-4 py-3.5 text-start font-medium">
-                      Time Limit
-                    </th>
-                    <th scope="col" className="px-4 py-3.5 text-start font-medium">
-                      Status
-                    </th>
-                    <th scope="col" className="px-4 py-3.5 text-start font-medium">
-                      Class Avg
-                    </th>
-                    <th scope="col" className="px-6 py-3.5 text-end font-medium">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredQuizzes.map((quiz) => {
-                    const stat = statsByQuiz.get(quiz.id);
-                    const isBusy = busyQuizId === quiz.id;
-                    return (
-                      <tr key={quiz.id} className="transition-colors hover:bg-canvas/70">
-                        <td className="max-w-xs px-6 py-4">
-                          <Link
-                            to={`/builder/${quiz.id}`}
-                            className="font-semibold text-ink hover:text-forest hover:underline"
-                          >
-                            {quiz.title}
-                          </Link>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-muted">
-                            {quiz.description}
-                          </p>
-                        </td>
-                        <td className="px-4 py-4 text-xs text-muted">{quiz.category}</td>
-                        <td className="tabular-num px-4 py-4 font-mono text-xs text-ink">
-                          {quiz.questionCount}{" "}
-                          <span className="text-muted">({quiz.totalPoints} pts)</span>
-                        </td>
-                        <td className="tabular-num px-4 py-4 font-mono text-xs text-muted">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock size={12} aria-hidden="true" />
-                            {formatDuration(quiz.durationSeconds)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4">
-                          <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                              quiz.isPublished
-                                ? "border-forest/15 bg-sage text-forest"
-                                : "border-ochre-border bg-ochre-soft text-ochre"
-                            }`}
-                          >
-                            {quiz.isPublished ? "Published" : "Draft"}
-                          </span>
-                        </td>
-                        <td className="tabular-num px-4 py-4 font-mono text-xs">
-                          {stat ? (
-                            <div>
-                              <span className="font-semibold text-ink">
-                                {stat.avgAccuracy}%
-                              </span>
-                              <span className="ms-1.5 text-muted">({stat.count})</span>
-                            </div>
-                          ) : (
-                            <span className="text-muted">—</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center justify-end gap-1">
-                            <Link
-                              to={`/builder/${quiz.id}`}
-                              title="Edit quiz"
-                              aria-label={`Edit ${quiz.title}`}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
-                            >
-                              <FileEdit size={13} aria-hidden="true" />
-                              Edit
-                            </Link>
-                            <Link
-                              to={`/insights/${quiz.id}`}
-                              title="View class insights"
-                              aria-label={`View insights for ${quiz.title}`}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
-                            >
-                              <BarChart3 size={13} aria-hidden="true" />
-                              Insights
-                            </Link>
-                            <Link
-                              to={`/arena/${quiz.id}`}
-                              title="Preview in student arena"
-                              aria-label={`Preview ${quiz.title} in student arena`}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-white text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
-                            >
-                              <Play size={14} aria-hidden="true" />
-                            </Link>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleDuplicate(quiz)}
-                              title="Duplicate quiz as draft"
-                              aria-label={`Duplicate ${quiz.title}`}
-                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-white text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
-                            >
-                              {isBusy ? (
-                                <Loader2 size={14} className="animate-spin" />
-                              ) : (
-                                <Copy size={14} aria-hidden="true" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => setDeleteTarget(quiz)}
-                              title="Delete quiz"
-                              aria-label={`Delete ${quiz.title}`}
-                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-white text-muted transition-colors hover:border-terracotta-border hover:bg-terracotta-soft hover:text-terracotta disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40"
-                            >
-                              <Trash2 size={14} aria-hidden="true" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                Quiz library
+              </h2>
             </div>
 
-            {/* Mobile Stacked Cards */}
-            <div className="space-y-3 md:hidden">
-              {filteredQuizzes.map((quiz) => {
-                const stat = statsByQuiz.get(quiz.id);
-                const isBusy = busyQuizId === quiz.id;
-                return (
-                  <article
-                    key={quiz.id}
-                    className="rounded-xl border border-border bg-white p-5"
+            <div className="relative w-full md:w-72">
+              <label htmlFor="teacher-quiz-search" className="sr-only">
+                Search quizzes
+              </label>
+              <Search
+                size={16}
+                className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-soft"
+                aria-hidden="true"
+              />
+              <input
+                id="teacher-quiz-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title or topic…"
+                className="h-12 w-full rounded-lg border border-border bg-white pr-4 pl-10 text-sm text-ink outline-none transition-colors placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/10"
+              />
+            </div>
+          </div>
+
+          <SlidingTabs<StatusFilter>
+            items={statusTabs}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            ariaLabel="Filter quizzes by status"
+            variant="underline"
+          />
+
+          {loading ? (
+            <TableSkeleton rows={4} />
+          ) : filteredQuizzes.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              eyebrow="Quiz Library"
+              title={
+                quizzes.length === 0
+                  ? "No assessments created yet."
+                  : "No quizzes match your filter."
+              }
+              description={
+                quizzes.length === 0
+                  ? "Start authoring a timed quiz manually or import an existing CSV/JSON question bank."
+                  : "Try resetting your search query or switching back to all assessments."
+              }
+              actions={
+                <>
+                  {(searchQuery || statusFilter !== "all") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setStatusFilter("all");
+                      }}
+                      className="btn-press inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-border bg-white px-4 text-xs font-semibold text-ink hover:border-border-strong hover:bg-canvas"
+                    >
+                      Reset filters
+                    </button>
+                  )}
+                  <Link
+                    to="/builder"
+                    className="btn-press cta-glide inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="text-xs font-medium text-muted">
-                          {quiz.category}
+                    <Plus size={14} aria-hidden="true" />
+                    Create quiz
+                  </Link>
+                </>
+              }
+            />
+          ) : (
+            <>
+              {/* Desktop Single-Axis Editorial Ledger */}
+              <div className="surface-folio hidden overflow-hidden rounded-2xl border border-border md:block">
+                <table className="w-full border-collapse text-start text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-canvas text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
+                      <th scope="col" className="px-6 py-4 text-start">
+                        Assessment
+                      </th>
+                      <th scope="col" className="px-4 py-4 text-start">
+                        Topic
+                      </th>
+                      <th scope="col" className="px-4 py-4 text-start">
+                        Structure
+                      </th>
+                      <th scope="col" className="px-4 py-4 text-start">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-4 text-start">
+                        Class Avg
+                      </th>
+                      <th scope="col" className="px-6 py-4 text-end">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredQuizzes.map((quiz, idx) => {
+                      const stat = statsByQuiz.get(quiz.id);
+                      const isBusy = busyQuizId === quiz.id;
+                      const rowIndex = String(idx + 1).padStart(2, "0");
+
+                      return (
+                        <tr
+                          key={quiz.id}
+                          className="transition-colors hover:bg-canvas/75"
+                        >
+                          <td className="max-w-sm px-6 py-4.5">
+                            <div className="flex items-start gap-3.5">
+                              <span className="tabular-num mt-0.5 font-mono text-xs font-semibold text-ink-soft/75">
+                                {rowIndex}
+                              </span>
+                              <div className="min-w-0">
+                                <Link
+                                  to={`/builder/${quiz.id}`}
+                                  className="font-semibold text-ink transition-colors hover:text-forest hover:underline"
+                                >
+                                  {quiz.title}
+                                </Link>
+                                <p className="mt-0.5 line-clamp-1 text-xs text-ink-soft">
+                                  {quiz.description}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4.5 text-xs font-medium text-ink-soft">
+                            {quiz.category}
+                          </td>
+                          <td className="tabular-num px-4 py-4.5 font-mono text-xs text-ink">
+                            <p>
+                              {quiz.questionCount} Qs ·{" "}
+                              <span className="text-ink-soft">
+                                {quiz.totalPoints} pts
+                              </span>
+                            </p>
+                            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-soft">
+                              <Clock size={11} aria-hidden="true" />
+                              {formatDuration(quiz.durationSeconds)}
+                            </p>
+                          </td>
+                          <td className="px-4 py-4.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                quiz.isPublished
+                                  ? "border-forest/20 bg-sage text-forest"
+                                  : "border-ochre-border bg-ochre-soft text-ochre"
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  quiz.isPublished ? "bg-forest" : "bg-gold"
+                                }`}
+                              />
+                              {quiz.isPublished ? "Published" : "Draft"}
+                            </span>
+                          </td>
+                          <td className="tabular-num px-4 py-4.5 font-mono text-xs">
+                            {stat ? (
+                              <div className="space-y-1">
+                                <div>
+                                  <span className="font-semibold text-ink">
+                                    {stat.avgAccuracy}%
+                                  </span>
+                                  <span className="ms-1.5 text-ink-soft">
+                                    ({stat.count})
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-paper-well">
+                                  <div
+                                    className="h-full rounded-full bg-forest"
+                                    style={{
+                                      width: `${Math.min(100, stat.avgAccuracy)}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-ink-soft">—</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4.5">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Link
+                                to={`/builder/${quiz.id}`}
+                                title="Edit quiz"
+                                aria-label={`Edit ${quiz.title}`}
+                                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink hover:border-border-strong hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                              >
+                                <FileEdit size={13} aria-hidden="true" />
+                                Edit
+                              </Link>
+                              <Link
+                                to={`/insights/${quiz.id}`}
+                                title="View class insights"
+                                aria-label={`View class insights for ${quiz.title}`}
+                                className="btn-press inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink hover:border-border-strong hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                              >
+                                <BarChart3 size={13} aria-hidden="true" />
+                                Insights
+                              </Link>
+                              <div className="ms-1 inline-flex items-center overflow-hidden rounded-lg border border-border bg-white divide-x divide-border">
+                                <Link
+                                  to={`/arena/${quiz.id}`}
+                                  title="Test in student arena"
+                                  aria-label={`Test ${quiz.title} in student arena`}
+                                  className="inline-flex h-9 w-9 items-center justify-center text-ink-soft transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/40"
+                                >
+                                  <Play size={13} aria-hidden="true" />
+                                </Link>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleDuplicate(quiz)}
+                                  title="Duplicate quiz as draft"
+                                  aria-label={`Duplicate ${quiz.title}`}
+                                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center text-ink-soft transition-colors hover:bg-canvas hover:text-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/40"
+                                >
+                                  {isBusy ? (
+                                    <Loader2 size={13} className="animate-spin" />
+                                  ) : (
+                                    <Copy size={13} aria-hidden="true" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setDeleteTarget(quiz)}
+                                  title="Delete quiz"
+                                  aria-label={`Delete ${quiz.title}`}
+                                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center text-ink-soft transition-colors hover:bg-terracotta-soft hover:text-terracotta disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta/40"
+                                >
+                                  <Trash2 size={13} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Stacked Cards */}
+              <div className="space-y-3 md:hidden">
+                {filteredQuizzes.map((quiz) => {
+                  const stat = statsByQuiz.get(quiz.id);
+                  const isBusy = busyQuizId === quiz.id;
+                  return (
+                    <article
+                      key={quiz.id}
+                      className="rounded-xl border border-border bg-white p-5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-xs font-medium text-ink-soft">
+                            {quiz.category}
+                          </span>
+                          <h3 className="font-display mt-1 text-lg font-semibold text-ink">
+                            {quiz.title}
+                          </h3>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            quiz.isPublished
+                              ? "border-forest/20 bg-sage text-forest"
+                              : "border-ochre-border bg-ochre-soft text-ochre"
+                          }`}
+                        >
+                          {quiz.isPublished ? "Published" : "Draft"}
                         </span>
-                        <h3 className="font-display mt-1 text-lg font-semibold text-ink">
-                          {quiz.title}
-                        </h3>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                          quiz.isPublished
-                            ? "border-forest/15 bg-sage text-forest"
-                            : "border-ochre-border bg-ochre-soft text-ochre"
-                        }`}
-                      >
-                        {quiz.isPublished ? "Published" : "Draft"}
-                      </span>
-                    </div>
 
-                    <div className="tabular-num mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-muted">
-                      <span>{quiz.questionCount} Qs</span>
-                      <span>{quiz.totalPoints} pts</span>
-                      <span>{formatDuration(quiz.durationSeconds)}</span>
-                      <span>
-                        {stat
-                          ? `Avg ${stat.avgAccuracy}% (${stat.count})`
-                          : "No attempts"}
-                      </span>
-                    </div>
+                      <div className="tabular-num mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-ink-soft">
+                        <span>{quiz.questionCount} Qs</span>
+                        <span>{quiz.totalPoints} pts</span>
+                        <span>{formatDuration(quiz.durationSeconds)}</span>
+                        <span>
+                          {stat
+                            ? `Avg ${stat.avgAccuracy}% (${stat.count})`
+                            : "No attempts"}
+                        </span>
+                      </div>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                      <Link
-                        to={`/builder/${quiz.id}`}
-                        className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover"
-                      >
-                        <FileEdit size={13} aria-hidden="true" />
-                        Edit
-                      </Link>
-                      <Link
-                        to={`/insights/${quiz.id}`}
-                        className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-medium text-ink hover:bg-surface"
-                      >
-                        <BarChart3 size={13} aria-hidden="true" />
-                        Insights
-                      </Link>
-                      <Link
-                        to={`/arena/${quiz.id}`}
-                        aria-label={`Preview ${quiz.title}`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-white text-ink hover:bg-surface"
-                      >
-                        <Play size={14} aria-hidden="true" />
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleDuplicate(quiz)}
-                        aria-label={`Duplicate ${quiz.title}`}
-                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-white text-ink hover:bg-surface"
-                      >
-                        <Copy size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setDeleteTarget(quiz)}
-                        aria-label={`Delete ${quiz.title}`}
-                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-terracotta-border bg-terracotta-soft text-terracotta"
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </section>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                        <Link
+                          to={`/builder/${quiz.id}`}
+                          className="btn-press inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover"
+                        >
+                          <FileEdit size={13} aria-hidden="true" />
+                          Edit
+                        </Link>
+                        <Link
+                          to={`/insights/${quiz.id}`}
+                          className="btn-press inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink hover:bg-canvas"
+                        >
+                          <BarChart3 size={13} aria-hidden="true" />
+                          Insights
+                        </Link>
+                        <Link
+                          to={`/arena/${quiz.id}`}
+                          aria-label={`Test ${quiz.title}`}
+                          className="btn-press inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-white text-ink hover:bg-canvas"
+                        >
+                          <Play size={14} aria-hidden="true" />
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleDuplicate(quiz)}
+                          aria-label={`Duplicate ${quiz.title}`}
+                          className="btn-press inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-white text-ink hover:bg-canvas"
+                        >
+                          <Copy size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setDeleteTarget(quiz)}
+                          aria-label={`Delete ${quiz.title}`}
+                          className="btn-press inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-terracotta-border bg-terracotta-soft text-terracotta"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      </Reveal>
 
-      {/* Accessible Delete Confirmation Modal */}
+      {/* Accessible Delete Confirmation Dialog */}
       {deleteTarget && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-quiz-title"
           aria-describedby="delete-quiz-desc"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]"
           onClick={(e) => {
             if (e.target === e.currentTarget) setDeleteTarget(null);
           }}
         >
-          <div className="animate-editorial-in w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-md">
-            <p className="text-xs font-semibold tracking-widest text-terracotta uppercase">
-              Confirm deletion
+          <div className="animate-editorial-in w-full max-w-md rounded-2xl border border-border-strong bg-white p-7 shadow-[0_24px_60px_-24px_rgba(23,23,23,0.35)]">
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-terracotta uppercase">
+              Confirm Deletion
             </p>
             <h2
               id="delete-quiz-title"
@@ -669,16 +675,19 @@ export function TeacherDashboard() {
             >
               Delete &ldquo;{deleteTarget.title}&rdquo;?
             </h2>
-            <p id="delete-quiz-desc" className="mt-2 text-sm leading-relaxed text-muted">
-              This removes the assessment and its {deleteTarget.questionCount} questions
-              from your active workspace. This action cannot be undone.
+            <p
+              id="delete-quiz-desc"
+              className="mt-2.5 text-sm leading-relaxed text-ink-soft"
+            >
+              This permanently removes the assessment and its {deleteTarget.questionCount}{" "}
+              questions from your workspace.
             </p>
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 ref={cancelDeleteRef}
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+                className="btn-press inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink hover:border-border-strong hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
               >
                 Cancel
               </button>
@@ -686,7 +695,7 @@ export function TeacherDashboard() {
                 type="button"
                 disabled={busyQuizId === deleteTarget.id}
                 onClick={() => void confirmDelete()}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-terracotta px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50"
+                className="btn-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-terracotta px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50"
               >
                 {busyQuizId === deleteTarget.id && (
                   <Loader2 size={14} className="animate-spin" />

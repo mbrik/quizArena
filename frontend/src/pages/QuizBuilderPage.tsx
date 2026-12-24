@@ -1,24 +1,22 @@
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
   AlertOctagon,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Clock,
   CloudDownload,
   Copy,
-  Eye,
   FileSpreadsheet,
   Image as ImageIcon,
   Loader2,
-  PenLine,
   Plus,
   Save,
-  Send,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -26,6 +24,7 @@ import {
 } from "lucide-react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { CardGridSkeleton } from "../components/LoadingSkeleton";
+import { SlidingTabs } from "../components/ui/SlidingTabs";
 import { api } from "../lib/api";
 import {
   AuthorQuestionInput,
@@ -47,6 +46,7 @@ interface BuilderQuestion extends AuthorQuestionInput {
 }
 
 type RightPanelMode = "editor" | "csv" | "opentdb";
+type EditorViewTab = "edit" | "preview";
 
 function createBlankQuestion(index: number): BuilderQuestion {
   return {
@@ -97,7 +97,6 @@ export function QuizBuilderPage() {
   const navigate = useNavigate();
   const isEditMode = Boolean(quizId);
 
-  // Loading existing quiz in edit mode
   const [initialLoading, setInitialLoading] = useState(isEditMode);
 
   // Quiz metadata
@@ -107,14 +106,14 @@ export function QuizBuilderPage() {
   const [durationMinutes, setDurationMinutes] = useState(5);
   const [coverImageUrl, setCoverImageUrl] = useState("");
   const [isPublished, setIsPublished] = useState(false);
-  const [showDetails, setShowDetails] = useState(true);
+  const [showDetails, setShowDetails] = useState(!isEditMode);
 
   // Questions list & selection
   const [questions, setQuestions] = useState<BuilderQuestion[]>(() => [
     createBlankQuestion(1),
   ]);
   const [activeKey, setActiveKey] = useState<string>("");
-  const [previewStudent, setPreviewStudent] = useState(false);
+  const [editorView, setEditorView] = useState<EditorViewTab>("edit");
   const [previewSelectedOption, setPreviewSelectedOption] = useState<number | null>(null);
   const [rightPanel, setRightPanel] = useState<RightPanelMode>("editor");
 
@@ -131,21 +130,44 @@ export function QuizBuilderPage() {
   const [simulateDowntime, setSimulateDowntime] = useState(false);
   const [openTdbLoading, setOpenTdbLoading] = useState(false);
 
-  // Save / validation / feedback state
+  // Save / validation / unsaved navigation guard
   const [isDirty, setIsDirty] = useState(false);
+  const [leaveGuardOpen, setLeaveGuardOpen] = useState(false);
+  const keepEditingRef = useRef<HTMLButtonElement | null>(null);
+
   const [showValidation, setShowValidation] = useState(false);
   const [savingMode, setSavingMode] = useState<"draft" | "publish" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Ensure an active question is always selected
+  // Warn on browser refresh/close if unsaved changes exist
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
+  // Accessible unsaved-leave modal focus + Escape
+  useEffect(() => {
+    if (!leaveGuardOpen) return;
+    keepEditingRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLeaveGuardOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [leaveGuardOpen]);
+
   useEffect(() => {
     if (questions.length > 0 && !questions.some((q) => q.localKey === activeKey)) {
       setActiveKey(questions[0].localKey);
     }
   }, [activeKey, questions]);
 
-  // Reset preview selection when switching questions
   useEffect(() => {
     setPreviewSelectedOption(null);
   }, [activeKey]);
@@ -213,6 +235,13 @@ export function QuizBuilderPage() {
     [questions],
   );
 
+  const readyCount = useMemo(
+    () =>
+      questions.filter((q) => (questionIssuesMap.get(q.localKey)?.length ?? 0) === 0)
+        .length,
+    [questionIssuesMap, questions],
+  );
+
   const updateActiveQuestion = (patch: Partial<BuilderQuestion>) => {
     if (!activeQuestion) return;
     setIsDirty(true);
@@ -233,7 +262,7 @@ export function QuizBuilderPage() {
     setQuestions((prev) => [...prev, created]);
     setActiveKey(created.localKey);
     setRightPanel("editor");
-    setPreviewStudent(false);
+    setEditorView("edit");
     setIsDirty(true);
   };
 
@@ -291,7 +320,6 @@ export function QuizBuilderPage() {
       explanation: q.explanation ?? "",
       imageUrl: q.imageUrl ?? "",
     }));
-    // Replace a single untouched blank placeholder if present
     setQuestions((prev) => {
       const isSingleBlank =
         prev.length === 1 &&
@@ -351,6 +379,14 @@ export function QuizBuilderPage() {
     }
   };
 
+  const handleBackClick = () => {
+    if (isDirty) {
+      setLeaveGuardOpen(true);
+    } else {
+      navigate("/dashboard");
+    }
+  };
+
   const handleSave = async (publish: boolean) => {
     setShowValidation(true);
     setError(null);
@@ -401,10 +437,10 @@ export function QuizBuilderPage() {
       if (firstInvalid) {
         setActiveKey(firstInvalid.localKey);
         setRightPanel("editor");
-        setPreviewStudent(false);
+        setEditorView("edit");
         setError(
           new Error(
-            "Please fix the highlighted validation issues on the selected question before publishing.",
+            "Please resolve the highlighted items on the selected question before publishing.",
           ),
         );
         return;
@@ -463,17 +499,18 @@ export function QuizBuilderPage() {
 
   return (
     <div className="pb-16">
-      {/* Sticky Top Metadata & Publish Bar */}
-      <div className="sticky top-[73px] z-30 border-b border-border bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6 lg:px-10">
+      {/* Sticky Editorial Top Bar */}
+      <div className="sticky top-[81px] z-30 border-b border-border bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6 lg:px-10">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Link
-              to="/dashboard"
-              aria-label="Back to teacher dashboard"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-white text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+            <button
+              type="button"
+              onClick={handleBackClick}
+              aria-label="Back to instructor dashboard"
+              className="btn-press inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-white text-ink-soft hover:border-border-strong hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               <ArrowLeft size={16} aria-hidden="true" />
-            </Link>
+            </button>
 
             <div className="min-w-0 flex-1">
               <label htmlFor="builder-quiz-title" className="sr-only">
@@ -490,10 +527,12 @@ export function QuizBuilderPage() {
                 placeholder="Untitled assessment…"
                 className="font-display w-full truncate border-0 bg-transparent text-lg font-semibold text-ink outline-none placeholder:text-gray-400 focus:underline sm:text-xl"
               />
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                 <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                    isPublished ? "bg-sage text-forest" : "bg-ochre-soft text-ochre"
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                    isPublished
+                      ? "border-forest/20 bg-sage text-forest"
+                      : "border-ochre-border bg-ochre-soft text-ochre"
                   }`}
                 >
                   {isPublished ? "Published" : "Draft"}
@@ -503,7 +542,7 @@ export function QuizBuilderPage() {
                   {totalPoints} pts · {durationMinutes} min
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
                     isDirty ? "text-ochre" : "text-forest"
                   }`}
                 >
@@ -512,7 +551,7 @@ export function QuizBuilderPage() {
                       isDirty ? "bg-gold" : "bg-forest"
                     }`}
                   />
-                  {isDirty ? "Unsaved changes" : "All changes saved"}
+                  {isDirty ? "Unsaved changes" : "Saved"}
                 </span>
               </div>
             </div>
@@ -523,7 +562,7 @@ export function QuizBuilderPage() {
               type="button"
               onClick={() => setShowDetails((prev) => !prev)}
               aria-expanded={showDetails}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-medium text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+              className="btn-press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-medium text-ink hover:border-border-strong hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               <SlidersHorizontal size={14} aria-hidden="true" />
               Settings
@@ -533,7 +572,7 @@ export function QuizBuilderPage() {
               type="button"
               disabled={savingMode !== null}
               onClick={() => void handleSave(false)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-surface disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+              className="btn-press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3.5 text-xs font-semibold text-ink hover:border-border-strong hover:bg-canvas disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               {savingMode === "draft" ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -547,14 +586,19 @@ export function QuizBuilderPage() {
               type="button"
               disabled={savingMode !== null}
               onClick={() => void handleSave(true)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+              className="btn-press cta-glide inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               {savingMode === "publish" ? (
                 <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Send size={13} aria-hidden="true" />
-              )}
+              ) : null}
               {isPublished ? "Update quiz" : "Publish quiz"}
+              {savingMode !== "publish" && (
+                <ArrowUpRight
+                  size={14}
+                  className="cta-arrow cta-arrow-ne"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           </div>
         </div>
@@ -584,18 +628,18 @@ export function QuizBuilderPage() {
           </div>
         )}
 
-        {/* Collapsible Quiz Settings Card */}
+        {/* Collapsible Quiz Settings Panel */}
         {showDetails && (
           <section
             aria-label="Assessment settings"
             className="rounded-xl border border-border bg-white p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold tracking-widest text-muted uppercase">
+              <h2 className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
                 Assessment Details
               </h2>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted">Visibility:</span>
+                <span className="text-xs text-ink-soft">Status:</span>
                 <button
                   type="button"
                   role="switch"
@@ -604,7 +648,7 @@ export function QuizBuilderPage() {
                     setIsPublished((prev) => !prev);
                     setIsDirty(true);
                   }}
-                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                  className={`btn-press inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
                     isPublished
                       ? "border-forest/20 bg-sage text-forest"
                       : "border-ochre-border bg-ochre-soft text-ochre"
@@ -619,7 +663,7 @@ export function QuizBuilderPage() {
               <div className="md:col-span-5">
                 <label
                   htmlFor="quiz-category"
-                  className="mb-1.5 block text-xs font-medium text-ink"
+                  className="mb-1.5 block text-xs font-semibold text-ink"
                 >
                   Topic / Category
                 </label>
@@ -639,7 +683,7 @@ export function QuizBuilderPage() {
               <div className="md:col-span-3">
                 <label
                   htmlFor="quiz-duration"
-                  className="mb-1.5 block text-xs font-medium text-ink"
+                  className="mb-1.5 block text-xs font-semibold text-ink"
                 >
                   Time limit (minutes)
                 </label>
@@ -660,7 +704,7 @@ export function QuizBuilderPage() {
               <div className="md:col-span-4">
                 <label
                   htmlFor="quiz-cover"
-                  className="mb-1.5 block text-xs font-medium text-ink"
+                  className="mb-1.5 block text-xs font-semibold text-ink"
                 >
                   Cover image URL (optional HTTPS)
                 </label>
@@ -680,7 +724,7 @@ export function QuizBuilderPage() {
               <div className="md:col-span-12">
                 <label
                   htmlFor="quiz-description"
-                  className="mb-1.5 block text-xs font-medium text-ink"
+                  className="mb-1.5 block text-xs font-semibold text-ink"
                 >
                   Short instructions / description
                 </label>
@@ -692,7 +736,7 @@ export function QuizBuilderPage() {
                     setDescription(e.target.value);
                     setIsDirty(true);
                   }}
-                  placeholder="Outline the scope, weighting, or exam expectations for students…"
+                  placeholder="Outline scope, point weights, or exam expectations for students…"
                   className="w-full rounded-lg border border-border bg-white px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/10"
                 />
               </div>
@@ -702,30 +746,41 @@ export function QuizBuilderPage() {
 
         {/* Split Authoring Workspace */}
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Rail: Question Navigator + Import Triggers */}
+          {/* Left Rail: Question Navigator + Bulk Importers */}
           <aside className="space-y-5 lg:col-span-4">
-            <div className="rounded-xl border border-border bg-white p-4">
+            <div className="surface-folio rounded-2xl border border-border p-4.5">
               <div className="mb-3 flex items-center justify-between gap-2 px-1">
                 <div>
-                  <h2 className="text-xs font-semibold tracking-widest text-muted uppercase">
+                  <h2 className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
                     Questions
                   </h2>
-                  <p className="tabular-num mt-0.5 font-mono text-xs text-muted">
-                    {questions.length} item{questions.length === 1 ? "" : "s"} ·{" "}
-                    {totalPoints} pts
+                  <p className="tabular-num mt-0.5 font-mono text-xs text-ink-soft">
+                    {readyCount}/{questions.length} ready · {totalPoints} pts
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddQuestion}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+                  className="btn-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
                 >
                   <Plus size={14} aria-hidden="true" />
                   Add question
                 </button>
               </div>
 
-              <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
+              <div
+                className="mb-3.5 h-1 w-full overflow-hidden rounded-full bg-paper-well"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full rounded-full bg-forest transition-[width] duration-300"
+                  style={{
+                    width: `${Math.round((readyCount / Math.max(1, questions.length)) * 100)}%`,
+                  }}
+                />
+              </div>
+
+              <div className="max-h-[430px] space-y-2 overflow-y-auto pr-1">
                 {questions.map((q, idx) => {
                   const selected =
                     rightPanel === "editor" && q.localKey === activeQuestion?.localKey;
@@ -739,8 +794,8 @@ export function QuizBuilderPage() {
                         selected
                           ? "border-forest bg-sage/55"
                           : hasError
-                            ? "border-terracotta-border bg-terracotta-soft/40"
-                            : "border-border bg-white hover:border-ink/25"
+                            ? "border-ochre-border bg-ochre-soft/50"
+                            : "border-border bg-white hover:border-border-strong"
                       }`}
                     >
                       <button
@@ -752,13 +807,13 @@ export function QuizBuilderPage() {
                         className="w-full cursor-pointer text-start focus-visible:outline-none"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="tabular-num font-mono text-[11px] font-semibold text-muted">
+                          <span className="tabular-num font-mono text-[11px] font-semibold text-ink-soft">
                             Q{idx + 1} · {q.weight} pts
                           </span>
                           {hasError ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-terracotta">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ochre">
                               <AlertCircle size={12} aria-hidden="true" />
-                              Needs fix
+                              Review
                             </span>
                           ) : issues.length === 0 ? (
                             <CheckCircle2
@@ -766,7 +821,12 @@ export function QuizBuilderPage() {
                               className="text-forest"
                               aria-label="Valid question"
                             />
-                          ) : null}
+                          ) : (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-border-strong"
+                              aria-label="Incomplete question"
+                            />
+                          )}
                         </div>
                         <p className="mt-1 line-clamp-2 text-xs font-medium text-ink">
                           {q.prompt.trim() || "Untitled question…"}
@@ -779,7 +839,7 @@ export function QuizBuilderPage() {
                           disabled={idx === 0}
                           onClick={() => handleMoveQuestion(idx, -1)}
                           aria-label={`Move question ${idx + 1} up`}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <ArrowUp size={13} />
                         </button>
@@ -788,7 +848,7 @@ export function QuizBuilderPage() {
                           disabled={idx === questions.length - 1}
                           onClick={() => handleMoveQuestion(idx, 1)}
                           aria-label={`Move question ${idx + 1} down`}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <ArrowDown size={13} />
                         </button>
@@ -796,7 +856,7 @@ export function QuizBuilderPage() {
                           type="button"
                           onClick={() => handleDuplicateQuestion(idx)}
                           aria-label={`Duplicate question ${idx + 1}`}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-canvas hover:text-ink"
                         >
                           <Copy size={13} />
                         </button>
@@ -804,7 +864,7 @@ export function QuizBuilderPage() {
                           type="button"
                           onClick={() => handleDeleteQuestion(idx)}
                           aria-label={`Delete question ${idx + 1}`}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-terracotta-soft hover:text-terracotta"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:bg-terracotta-soft hover:text-terracotta"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -817,11 +877,11 @@ export function QuizBuilderPage() {
 
             {/* Bulk Import Tools */}
             <div className="rounded-xl border border-border bg-white p-4">
-              <h2 className="px-1 text-xs font-semibold tracking-widest text-muted uppercase">
+              <h2 className="px-1 text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
                 Import Question Banks
               </h2>
-              <p className="mt-1 px-1 text-xs leading-relaxed text-muted">
-                Bulk-validate dirty CSV/JSON datasets or fetch questions via Open Trivia
+              <p className="mt-1 px-1 text-xs leading-relaxed text-ink-soft">
+                Bulk-validate dirty CSV/JSON datasets or sync questions via Open Trivia
                 DB.
               </p>
 
@@ -831,10 +891,10 @@ export function QuizBuilderPage() {
                   onClick={() =>
                     setRightPanel((prev) => (prev === "csv" ? "editor" : "csv"))
                   }
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+                  className={`btn-press flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
                     rightPanel === "csv"
                       ? "border-forest bg-sage text-forest"
-                      : "border-border bg-white text-ink hover:bg-surface"
+                      : "border-border bg-white text-ink hover:border-border-strong hover:bg-canvas"
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -849,10 +909,10 @@ export function QuizBuilderPage() {
                   onClick={() =>
                     setRightPanel((prev) => (prev === "opentdb" ? "editor" : "opentdb"))
                   }
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+                  className={`btn-press flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
                     rightPanel === "opentdb"
                       ? "border-forest bg-sage text-forest"
-                      : "border-border bg-white text-ink hover:bg-surface"
+                      : "border-border bg-white text-ink hover:border-border-strong hover:bg-canvas"
                   }`}
                 >
                   <span className="inline-flex items-center gap-2">
@@ -868,25 +928,24 @@ export function QuizBuilderPage() {
           {/* Center / Right Paper-Card Workspace */}
           <section className="lg:col-span-8">
             {rightPanel === "csv" ? (
-              /* Dirty CSV / JSON Import Panel */
-              <div className="animate-editorial-in rounded-xl border border-border bg-white p-6 sm:p-8">
+              <div className="animate-editorial-in rounded-xl border border-border-strong bg-white p-6 sm:p-8">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-5">
                   <div>
-                    <p className="text-xs font-semibold tracking-widest text-muted uppercase">
+                    <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
                       Fault-Tolerant Importer
                     </p>
                     <h2 className="font-display mt-1.5 text-2xl font-semibold text-ink">
                       Import CSV or JSON <span className="italic text-forest">bank.</span>
                     </h2>
-                    <p className="mt-1 text-sm text-muted">
-                      Valid rows are appended directly to your question list; malformed
-                      rows are isolated in the rejected-rows report.
+                    <p className="mt-1 text-sm text-ink-soft">
+                      Valid rows append directly to your question list; malformed rows
+                      appear in the rejected-rows report.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setRightPanel("editor")}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-medium text-ink hover:bg-surface"
+                    className="btn-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink hover:bg-canvas"
                   >
                     Back to editor
                   </button>
@@ -904,7 +963,7 @@ export function QuizBuilderPage() {
                       <option value="json">JSON array</option>
                     </select>
 
-                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-canvas px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-surface">
+                    <label className="btn-press inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-canvas px-3.5 text-xs font-semibold text-ink hover:border-border-strong">
                       <Upload size={14} aria-hidden="true" />
                       Choose file
                       <input
@@ -936,15 +995,15 @@ export function QuizBuilderPage() {
                   className="mt-4 w-full rounded-lg border border-border bg-canvas p-3.5 font-mono text-xs text-ink outline-none focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/10"
                 />
 
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <p className="text-xs text-muted">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-ink-soft">
                     Images must be external HTTPS URLs (no local server disk paths).
                   </p>
                   <button
                     type="button"
                     disabled={importLoading || !rawImportText.trim()}
                     onClick={() => void runDirtyImport()}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+                    className="btn-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                   >
                     {importLoading ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -982,7 +1041,7 @@ export function QuizBuilderPage() {
                               <p className="font-semibold text-terracotta">
                                 Row #{row.rowNumber}
                               </p>
-                              <p className="mt-0.5 truncate font-mono text-[11px] text-muted">
+                              <p className="mt-0.5 truncate font-mono text-[11px] text-ink-soft">
                                 {row.rawPreview}
                               </p>
                               <ul className="mt-1.5 list-disc space-y-0.5 ps-4 text-ink">
@@ -999,25 +1058,24 @@ export function QuizBuilderPage() {
                 )}
               </div>
             ) : rightPanel === "opentdb" ? (
-              /* Open Trivia DB Import Panel */
-              <div className="animate-editorial-in rounded-xl border border-border bg-white p-6 sm:p-8">
+              <div className="animate-editorial-in rounded-xl border border-border-strong bg-white p-6 sm:p-8">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-5">
                   <div>
-                    <p className="text-xs font-semibold tracking-widest text-muted uppercase">
+                    <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
                       External API Integration
                     </p>
                     <h2 className="font-display mt-1.5 text-2xl font-semibold text-ink">
                       Open Trivia DB <span className="italic text-forest">sync.</span>
                     </h2>
-                    <p className="mt-1 text-sm text-muted">
-                      Requests proxy through the backend with caching and an 8-second
-                      timeout so external outages never freeze your workspace.
+                    <p className="mt-1 text-sm text-ink-soft">
+                      Proxied through the backend with caching and an 8-second timeout so
+                      external outages never block authoring.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setRightPanel("editor")}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-medium text-ink hover:bg-surface"
+                    className="btn-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink hover:bg-canvas"
                   >
                     Back to editor
                   </button>
@@ -1027,7 +1085,7 @@ export function QuizBuilderPage() {
                   <div>
                     <label
                       htmlFor="opentdb-amount"
-                      className="mb-1.5 block text-xs font-medium text-ink"
+                      className="mb-1.5 block text-xs font-semibold text-ink"
                     >
                       Number of questions (1–10)
                     </label>
@@ -1048,7 +1106,7 @@ export function QuizBuilderPage() {
                   <div>
                     <label
                       htmlFor="opentdb-difficulty"
-                      className="mb-1.5 block text-xs font-medium text-ink"
+                      className="mb-1.5 block text-xs font-semibold text-ink"
                     >
                       Difficulty
                     </label>
@@ -1067,7 +1125,7 @@ export function QuizBuilderPage() {
                   </div>
                 </div>
 
-                <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-xs text-muted">
+                <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-xs text-ink-soft">
                   <input
                     type="checkbox"
                     checked={simulateDowntime}
@@ -1081,7 +1139,7 @@ export function QuizBuilderPage() {
                   type="button"
                   disabled={openTdbLoading}
                   onClick={() => void runOpenTdbImport()}
-                  className="mt-6 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+                  className="btn-press mt-6 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                 >
                   {openTdbLoading ? (
                     <Loader2 size={15} className="animate-spin" />
@@ -1092,144 +1150,134 @@ export function QuizBuilderPage() {
                 </button>
               </div>
             ) : activeQuestion ? (
-              /* Calm Paper-Card Question Editor + Preview as Student */
-              <div className="rounded-xl border border-border bg-white p-6 sm:p-8">
+              /* Spacious Archival Paper-Card Question Editor + Student Preview */
+              <div className="surface-folio rounded-2xl border border-border-strong p-6 sm:p-9">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
                   <div className="flex items-center gap-3">
-                    <span className="tabular-num rounded-full bg-surface px-3 py-1 font-mono text-xs font-semibold text-ink">
+                    <span className="tabular-num rounded-full border border-border bg-canvas px-3 py-1 font-mono text-xs font-semibold text-ink">
                       Question {activeIndex + 1} of {questions.length}
                     </span>
-                    <span className="tabular-num font-mono text-xs text-muted">
+                    <span className="tabular-num font-mono text-xs text-ink-soft">
                       {activeQuestion.weight} pts
                     </span>
                   </div>
 
-                  {/* Editor / Preview as student toggle */}
-                  <div
-                    role="group"
-                    aria-label="Editor view mode"
-                    className="inline-flex rounded-lg border border-border bg-canvas p-1"
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={!previewStudent}
-                      onClick={() => setPreviewStudent(false)}
-                      className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
-                        !previewStudent
-                          ? "bg-white text-ink shadow-2xs"
-                          : "text-muted hover:text-ink"
-                      }`}
-                    >
-                      <PenLine size={13} aria-hidden="true" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={previewStudent}
-                      onClick={() => setPreviewStudent(true)}
-                      className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
-                        previewStudent
-                          ? "bg-white text-forest shadow-2xs"
-                          : "text-muted hover:text-ink"
-                      }`}
-                    >
-                      <Eye size={13} aria-hidden="true" />
-                      Preview as student
-                    </button>
-                  </div>
+                  <SlidingTabs<EditorViewTab>
+                    items={[
+                      { id: "edit", label: "Edit" },
+                      { id: "preview", label: "Preview as student" },
+                    ]}
+                    value={editorView}
+                    onChange={setEditorView}
+                    ariaLabel="Question editor view mode"
+                    variant="segmented"
+                  />
                 </div>
 
-                {previewStudent ? (
-                  /* Realistic Calm Student Arena Preview */
-                  <div className="animate-editorial-in mt-6 space-y-6">
-                    <div className="rounded-xl border border-border bg-canvas p-6 sm:p-8">
-                      <div className="mb-5 flex items-center justify-between gap-2 border-b border-border pb-3">
-                        <span className="text-xs font-medium text-muted">
+                {editorView === "preview" ? (
+                  /* Exact Calm Student Arena Paper Layout Preview */
+                  <div className="animate-editorial-in mt-6 space-y-5">
+                    <div className="overflow-hidden rounded-xl border border-border-strong bg-white">
+                      <div className="h-1 w-full bg-paper-well">
+                        <div
+                          className="h-full bg-forest"
+                          style={{
+                            width: `${Math.round(((activeIndex + 1) / Math.max(1, questions.length)) * 100)}%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-b border-border bg-canvas px-6 py-3">
+                        <span className="truncate text-xs font-semibold text-ink">
                           {title.trim() || "Untitled assessment"}
                         </span>
-                        <span className="tabular-num inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-forest">
-                          <Clock size={13} aria-hidden="true" />
+                        <span className="tabular-num inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1 font-mono text-xs font-semibold text-ink">
+                          <Clock size={12} className="text-forest" aria-hidden="true" />
                           {String(durationMinutes).padStart(2, "0")}:00
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                        <span className="tabular-num font-mono">
-                          Question {activeIndex + 1} of {questions.length}
-                        </span>
-                        <span className="rounded-full bg-sage px-2.5 py-0.5 font-mono text-[11px] font-medium text-forest">
-                          {activeQuestion.weight} pts
-                        </span>
-                      </div>
+                      <div className="p-6 sm:p-8">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
+                          <span className="tabular-num text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
+                            Question {activeIndex + 1} of {questions.length}
+                          </span>
+                          <span className="tabular-num rounded-full border border-border bg-canvas px-2.5 py-0.5 font-mono text-xs font-semibold text-ink">
+                            {activeQuestion.weight} pts
+                          </span>
+                        </div>
 
-                      <h3 className="font-display mt-4 text-2xl font-semibold leading-snug text-ink sm:text-[26px]">
-                        {activeQuestion.prompt.trim() ||
-                          "Your question prompt will appear here in Playfair Display…"}
-                      </h3>
+                        <h3 className="font-display mt-5 text-2xl font-semibold leading-snug text-ink sm:text-[28px]">
+                          {activeQuestion.prompt.trim() ||
+                            "Your question stem will appear here in Playfair Display…"}
+                        </h3>
 
-                      {activeQuestion.imageUrl?.trim() && (
-                        <img
-                          src={activeQuestion.imageUrl.trim()}
-                          alt="Question illustration preview"
-                          className="mt-5 max-h-60 rounded-lg border border-border object-contain"
-                        />
-                      )}
+                        {activeQuestion.imageUrl?.trim() && (
+                          <img
+                            src={activeQuestion.imageUrl.trim()}
+                            alt="Question illustration preview"
+                            className="mt-5 max-h-60 rounded-lg border border-border bg-canvas object-contain"
+                          />
+                        )}
 
-                      <div className="mt-6 space-y-2.5">
-                        {activeQuestion.options.map((opt, optIdx) => {
-                          const letter = String.fromCharCode(65 + optIdx);
-                          const isPicked = previewSelectedOption === optIdx;
-                          return (
-                            <button
-                              key={optIdx}
-                              type="button"
-                              onClick={() => setPreviewSelectedOption(optIdx)}
-                              className={`flex min-h-12 w-full cursor-pointer items-center gap-3.5 rounded-lg border px-4 py-3 text-start text-sm transition-colors ${
-                                isPicked
-                                  ? "border-forest bg-sage/60 text-ink"
-                                  : "border-border bg-white text-ink hover:border-ink/30"
-                              }`}
-                            >
-                              <span
-                                className={`tabular-num flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold ${
+                        <div className="mt-6 space-y-2.5">
+                          {activeQuestion.options.map((opt, optIdx) => {
+                            const isPicked = previewSelectedOption === optIdx;
+                            return (
+                              <button
+                                key={optIdx}
+                                type="button"
+                                onClick={() => setPreviewSelectedOption(optIdx)}
+                                className={`btn-press flex min-h-13 w-full cursor-pointer items-center gap-3.5 rounded-xl border px-4 py-3 text-start text-sm transition-colors ${
                                   isPicked
-                                    ? "border-forest bg-forest text-white"
-                                    : "border-border bg-canvas text-muted"
+                                    ? "border-forest bg-sage/65 text-ink"
+                                    : "border-border bg-white text-ink hover:border-border-strong hover:bg-canvas/60"
                                 }`}
                               >
-                                {letter}
-                              </span>
-                              <span className="leading-snug">
-                                {opt.trim() || `Option ${letter} (empty)`}
-                              </span>
-                            </button>
-                          );
-                        })}
+                                <span
+                                  className={`tabular-num flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold ${
+                                    isPicked
+                                      ? "border-forest bg-forest text-white"
+                                      : "border-border-strong border-b-2 bg-canvas text-ink-soft"
+                                  }`}
+                                >
+                                  {optIdx + 1}
+                                </span>
+                                <span className="font-medium leading-snug">
+                                  {opt.trim() ||
+                                    `Option ${String.fromCharCode(65 + optIdx)} (empty)`}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-forest/15 bg-sage/45 px-5 py-4 text-xs text-forest">
+                    <div className="rounded-xl border border-forest/20 bg-sage/50 px-5 py-4 text-xs text-forest">
                       <p className="font-semibold">
-                        Instructor key (hidden from students during exam): Option{" "}
+                        Instructor answer key (never sent to students during exam): Option{" "}
                         {String.fromCharCode(65 + activeQuestion.correctIndex)}
                       </p>
                       {activeQuestion.explanation?.trim() && (
                         <p className="mt-1 leading-relaxed text-forest/90">
-                          Explanation shown after submission: {activeQuestion.explanation}
+                          Post-submission explanation: {activeQuestion.explanation}
                         </p>
                       )}
                     </div>
                   </div>
                 ) : (
-                  /* Structured Question Editor Form */
+                  /* Structured Question Editor */
                   <div className="mt-6 space-y-6">
                     {showValidation && activeIssues.length > 0 && (
                       <div
                         role="alert"
-                        className="rounded-lg border border-terracotta-border bg-terracotta-soft px-4 py-3 text-xs text-terracotta"
+                        className="rounded-lg border border-ochre-border bg-ochre-soft px-4 py-3 text-xs text-ochre"
                       >
-                        <p className="font-semibold">Please resolve before publishing:</p>
-                        <ul className="mt-1 list-disc space-y-0.5 ps-4">
+                        <p className="font-semibold">
+                          Items to complete before publishing:
+                        </p>
+                        <ul className="mt-1 list-disc space-y-0.5 ps-4 text-ink">
                           {activeIssues.map((issue, idx) => (
                             <li key={idx}>{issue}</li>
                           ))}
@@ -1237,7 +1285,6 @@ export function QuizBuilderPage() {
                       </div>
                     )}
 
-                    {/* Prompt */}
                     <div>
                       <label
                         htmlFor="question-prompt"
@@ -1258,14 +1305,13 @@ export function QuizBuilderPage() {
                       />
                     </div>
 
-                    {/* Answer Options with Forest-Green Correct Toggle */}
                     <div>
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-ink">
                           Answer options
                         </span>
-                        <span className="text-xs text-muted">
-                          Click the check circle to mark the single correct answer
+                        <span className="text-xs text-ink-soft">
+                          Toggle the forest check to set the correct answer
                         </span>
                       </div>
 
@@ -1279,8 +1325,8 @@ export function QuizBuilderPage() {
                               key={optIdx}
                               className={`flex items-center gap-2.5 rounded-lg border p-2 transition-colors ${
                                 isCorrect
-                                  ? "border-forest/40 bg-sage/40"
-                                  : "border-border bg-white"
+                                  ? "border-forest/45 bg-sage/45"
+                                  : "border-border bg-white focus-within:border-brand"
                               }`}
                             >
                               <button
@@ -1290,10 +1336,10 @@ export function QuizBuilderPage() {
                                 onClick={() =>
                                   updateActiveQuestion({ correctIndex: optIdx })
                                 }
-                                className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 ${
+                                className={`btn-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 ${
                                   isCorrect
                                     ? "border-forest bg-forest text-white"
-                                    : "border-border bg-canvas text-muted hover:border-forest/50 hover:text-forest"
+                                    : "border-border bg-canvas text-ink-soft hover:border-forest/50 hover:text-forest"
                                 }`}
                               >
                                 {isCorrect ? (
@@ -1331,7 +1377,6 @@ export function QuizBuilderPage() {
                       </div>
                     </div>
 
-                    {/* Weight & Difficulty */}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label
@@ -1379,14 +1424,13 @@ export function QuizBuilderPage() {
                       </div>
                     </div>
 
-                    {/* Optional Explanation */}
                     <div>
                       <label
                         htmlFor="question-explanation"
                         className="mb-1.5 block text-xs font-semibold text-ink"
                       >
                         Post-submission explanation{" "}
-                        <span className="font-normal text-muted">(optional)</span>
+                        <span className="font-normal text-ink-soft">(optional)</span>
                       </label>
                       <textarea
                         id="question-explanation"
@@ -1395,20 +1439,23 @@ export function QuizBuilderPage() {
                         onChange={(e) =>
                           updateActiveQuestion({ explanation: e.target.value })
                         }
-                        placeholder="Explain why the keyed option is correct for student review…"
+                        placeholder="Clarify why the keyed option is right during post-exam review…"
                         className="w-full rounded-lg border border-border bg-white px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/10"
                       />
                     </div>
 
-                    {/* Optional External HTTPS / Cloudinary Image */}
                     <div>
                       <label
                         htmlFor="question-image-url"
                         className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink"
                       >
-                        <ImageIcon size={13} className="text-muted" aria-hidden="true" />
+                        <ImageIcon
+                          size={13}
+                          className="text-ink-soft"
+                          aria-hidden="true"
+                        />
                         External image URL{" "}
-                        <span className="font-normal text-muted">
+                        <span className="font-normal text-ink-soft">
                           (optional HTTPS / Cloudinary — never ephemeral disk)
                         </span>
                       </label>
@@ -1430,6 +1477,52 @@ export function QuizBuilderPage() {
           </section>
         </div>
       </main>
+
+      {/* Unsaved-Changes Navigation Guard Modal */}
+      {leaveGuardOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-builder-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLeaveGuardOpen(false);
+          }}
+        >
+          <div className="animate-editorial-in w-full max-w-md rounded-xl border border-border-strong bg-white p-7 shadow-[0_20px_50px_-24px_rgba(23,23,23,0.3)]">
+            <p className="text-[11px] font-semibold tracking-[0.12em] text-ochre uppercase">
+              Unsaved Edits
+            </p>
+            <h2
+              id="leave-builder-title"
+              className="font-display mt-2 text-2xl font-semibold text-ink"
+            >
+              Leave without saving?
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-soft">
+              You have unsaved edits in this assessment. Stay to save a draft, or discard
+              your changes and return to the dashboard.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                ref={keepEditingRef}
+                type="button"
+                onClick={() => setLeaveGuardOpen(false)}
+                className="btn-press inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/dashboard")}
+                className="btn-press inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-terracotta-border bg-terracotta-soft px-4 text-sm font-semibold text-terracotta hover:opacity-90"
+              >
+                Discard &amp; leave
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

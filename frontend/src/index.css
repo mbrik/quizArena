@@ -18,19 +18,25 @@
   --color-ink: #171717;
   --color-muted: #6b7280;
 
-  /* Harmonizing editorial semantic tokens */
-  --color-canvas: #fafaf8;
-  --color-forest-dark: #264037;
-  --color-ochre: #9a6518;
+  /* Harmonizing editorial academic semantic tokens (WCAG AA >= 4.5:1 verified) */
+  --color-canvas: #f8f7f3;
+  --color-paper-well: #f0efe9;
+  --color-ink-soft: #4b5058;
+  --color-border-strong: #d5d3cb;
+  --color-forest-deep: #223b32;
+  --color-forest-dark: #253f36;
+  --color-ochre: #855210;
   --color-ochre-soft: #fbf4e6;
-  --color-ochre-border: #ecd7ad;
-  --color-terracotta: #a93f32;
+  --color-ochre-border: #e7cf9d;
+  --color-terracotta: #9a3428;
   --color-terracotta-soft: #fdf2f0;
-  --color-terracotta-border: #f1cbc4;
-  --color-pewter: #5c6b7a;
-  --color-pewter-soft: #f1f4f7;
-  --color-bronze: #8e522d;
-  --color-bronze-soft: #f8efe9;
+  --color-terracotta-border: #efc4bc;
+  --color-pewter: #4b5968;
+  --color-pewter-soft: #f0f3f6;
+  --color-pewter-border: #cfd7e0;
+  --color-bronze: #7e4622;
+  --color-bronze-soft: #f8efe8;
+  --color-bronze-border: #e2c6b3;
 
   /* Typography */
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
@@ -51,10 +57,93 @@
   }
 }
 
+/* Subtle archival paper dot grain (opacity <= 0.028) */
+.bg-editorial-grain {
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(rgba(23, 23, 23, 0.028) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Signature deep chalkboard-forest focal surface (echoing AuthLayout & botanical hero) */
+.surface-forest-editorial {
+  background-color: #29453b;
+  background-image:
+    radial-gradient(110% 90% at 100% 0%, rgba(214, 163, 75, 0.14) 0%, transparent 55%),
+    radial-gradient(80% 80% at 0% 100%, rgba(20, 38, 32, 0.55) 0%, transparent 60%);
+}
+
+/* Heavyweight archival paper sheet with whisper-soft edge definition */
+.surface-folio {
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(23, 23, 23, 0.04),
+    0 16px 40px -28px rgba(23, 23, 23, 0.14);
+}
+
+/* Editorial tactile press & directional arrow glide */
+.btn-press {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+.btn-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.cta-arrow {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .cta-arrow-ne,
+.cta-glide:hover .cta-arrow-ne {
+  transform: translate(2px, -2px);
+}
+.group:hover .cta-arrow-e,
+.cta-glide:hover .cta-arrow-e {
+  transform: translateX(3px);
+}
+
+/* Tactile archival keyboard keycap */
+.editorial-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 0.35rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-border-strong);
+  border-bottom-width: 2px;
+  background-color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+/* Warm parchment skeleton shimmer */
+@keyframes parchmentShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-parchment {
+  background: linear-gradient(90deg, #efede7 0%, #f8f6f1 45%, #efede7 90%);
+  background-size: 200% 100%;
+  animation: parchmentShimmer 1.6s ease-in-out infinite;
+}
+
 @keyframes subtleFadeUp {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -64,10 +153,10 @@
 
 @keyframes optionFeedback {
   0% {
-    transform: scale(0.995);
+    transform: scale(0.994);
   }
   50% {
-    transform: scale(1.005);
+    transform: scale(1.004);
   }
   100% {
     transform: scale(1);
@@ -75,17 +164,26 @@
 }
 
 .animate-editorial-in {
-  animation: subtleFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: subtleFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-option-select {
-  animation: optionFeedback 180ms ease-out;
+  animation: optionFeedback 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-editorial-in,
-  .animate-option-select {
+  .animate-option-select,
+  .skeleton-parchment {
     animation: none !important;
+  }
+
+  .btn-press:active:not(:disabled),
+  .group:hover .cta-arrow-ne,
+  .cta-glide:hover .cta-arrow-ne,
+  .group:hover .cta-arrow-e,
+  .cta-glide:hover .cta-arrow-e {
+    transform: none !important;
   }
 
   *,

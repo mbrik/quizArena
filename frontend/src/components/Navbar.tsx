@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, Database, Languages, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -34,39 +41,76 @@ export function Navbar() {
   const [mockMode, setMockMode] = useState<boolean>(() => isMockModeEnabled());
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const navItems: NavItem[] =
-    user?.role === "teacher"
-      ? [
-          {
-            label: "Dashboard",
-            to: "/dashboard",
-            match: (p) => p === "/dashboard" || p.startsWith("/insights"),
-          },
-          {
-            label: "Quiz Builder",
-            to: "/builder",
-            match: (p) => p === "/builder" || p.startsWith("/builder/"),
-          },
-          {
-            label: "Leaderboard",
-            to: "/leaderboard",
-            match: (p) => p === "/leaderboard",
-          },
-        ]
-      : [
-          {
-            label: "Dashboard",
-            to: "/dashboard",
-            match: (p) => p === "/dashboard" || p.startsWith("/arena"),
-          },
-          {
-            label: "Leaderboard",
-            to: "/leaderboard",
-            match: (p) => p === "/leaderboard",
-          },
-        ];
+  // Smooth sliding indicator measurements
+  const navTrackRef = useRef<HTMLDivElement | null>(null);
+  const linkRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    visible: boolean;
+  }>({ left: 0, width: 0, visible: false });
 
-  // Close account dropdown & mobile drawer on Escape or outside click
+  const navItems: NavItem[] = useMemo(
+    () =>
+      user?.role === "teacher"
+        ? [
+            {
+              label: "Dashboard",
+              to: "/dashboard",
+              match: (p) => p === "/dashboard" || p.startsWith("/insights"),
+            },
+            {
+              label: "Quiz Builder",
+              to: "/builder",
+              match: (p) => p === "/builder" || p.startsWith("/builder/"),
+            },
+            {
+              label: "Leaderboard",
+              to: "/leaderboard",
+              match: (p) => p === "/leaderboard",
+            },
+          ]
+        : [
+            {
+              label: "Dashboard",
+              to: "/dashboard",
+              match: (p) => p === "/dashboard" || p.startsWith("/arena"),
+            },
+            {
+              label: "Leaderboard",
+              to: "/leaderboard",
+              match: (p) => p === "/leaderboard",
+            },
+          ],
+    [user?.role],
+  );
+
+  const activeItem = navItems.find((item) => item.match(location.pathname));
+
+  const measureIndicator = useCallback(() => {
+    if (!activeItem || !navTrackRef.current) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const anchor = linkRefs.current.get(activeItem.to);
+    if (!anchor) return;
+    setIndicator({
+      left: anchor.offsetLeft + 12,
+      width: Math.max(0, anchor.offsetWidth - 24),
+      visible: true,
+    });
+  }, [activeItem]);
+
+  useLayoutEffect(() => {
+    measureIndicator();
+  }, [measureIndicator, location.pathname, locale]);
+
+  useEffect(() => {
+    window.addEventListener("resize", measureIndicator, { passive: true });
+    return () => window.removeEventListener("resize", measureIndicator);
+  }, [measureIndicator]);
+
+  // Close menus on Escape or outside click
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -104,38 +148,50 @@ export function Navbar() {
   const roleLabel = user?.role === "teacher" ? "Teacher" : "Student";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-white/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-40 border-b border-border bg-white/94 backdrop-blur-xs">
       <nav
         aria-label="Application navigation"
-        className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-10"
+        className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-10"
       >
-        <div className="flex items-center gap-10">
+        <div className="flex h-full items-center gap-10">
           <Logo />
 
-          {/* Desktop navigation with crisp bottom active indicator */}
+          {/* Desktop navigation with smooth GPU sliding active indicator */}
           {user && (
-            <div className="hidden items-center gap-1 lg:flex">
+            <div
+              ref={navTrackRef}
+              className="relative hidden h-full items-center gap-1 lg:flex"
+            >
               {navItems.map((item) => {
-                const active = item.match(location.pathname);
+                const active = activeItem?.to === item.to;
                 return (
                   <Link
                     key={item.to}
+                    ref={(el) => {
+                      if (el) linkRefs.current.set(item.to, el);
+                      else linkRefs.current.delete(item.to);
+                    }}
                     to={item.to}
                     aria-current={active ? "page" : undefined}
-                    className={`relative px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 focus-visible:ring-offset-2 rounded-md ${
-                      active ? "text-ink" : "text-muted hover:text-ink"
+                    className={`rounded-md px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 ${
+                      active ? "font-semibold text-ink" : "text-ink-soft hover:text-ink"
                     }`}
                   >
                     {item.label}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-x-3 -bottom-[19px] h-[2px] rounded-full bg-forest transition-all duration-200 ${
-                        active ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
-                      }`}
-                    />
                   </Link>
                 );
               })}
+
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-forest transition-[transform,width,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  indicator.visible ? "opacity-100" : "opacity-0"
+                }`}
+                style={{
+                  transform: `translateX(${indicator.left}px)`,
+                  width: `${indicator.width}px`,
+                }}
+              />
             </div>
           )}
         </div>
@@ -144,10 +200,10 @@ export function Navbar() {
         {user && (
           <div className="hidden items-center gap-3 lg:flex">
             <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${
+              className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wide ${
                 user.role === "teacher"
-                  ? "bg-ochre-soft text-ochre border border-ochre-border/70"
-                  : "bg-sage text-forest border border-forest/15"
+                  ? "border-ochre-border bg-ochre-soft text-ochre"
+                  : "border-forest/20 bg-sage text-forest"
               }`}
             >
               {roleLabel}
@@ -160,15 +216,15 @@ export function Navbar() {
                 aria-haspopup="menu"
                 aria-expanded={accountOpen}
                 onClick={() => setAccountOpen((prev) => !prev)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-white px-2.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35"
+                className="btn-press inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-white px-2.5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-border-strong hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand font-mono text-[11px] font-semibold text-white">
                   {getInitials(user.fullName)}
                 </span>
                 <span className="max-w-[140px] truncate">{user.fullName}</span>
                 <ChevronDown
                   size={15}
-                  className={`text-muted transition-transform duration-150 ${
+                  className={`text-ink-soft transition-transform duration-150 ${
                     accountOpen ? "rotate-180" : ""
                   }`}
                   aria-hidden="true"
@@ -178,13 +234,13 @@ export function Navbar() {
               {accountOpen && (
                 <div
                   role="menu"
-                  className="animate-editorial-in absolute end-0 mt-2 w-64 rounded-xl border border-border bg-white p-2 shadow-sm"
+                  className="animate-editorial-in absolute end-0 mt-2 w-64 rounded-xl border border-border-strong bg-white p-2 shadow-[0_10px_28px_-14px_rgba(23,23,23,0.18)]"
                 >
                   <div className="border-b border-border px-3 py-2.5">
                     <p className="truncate text-sm font-semibold text-ink">
                       {user.fullName}
                     </p>
-                    <p className="truncate text-xs text-muted">{user.email}</p>
+                    <p className="truncate text-xs text-ink-soft">{user.email}</p>
                   </div>
 
                   <div className="space-y-1 py-1.5">
@@ -192,10 +248,14 @@ export function Navbar() {
                       type="button"
                       role="menuitem"
                       onClick={handleToggleApiMode}
-                      className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface"
+                      className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/40"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Database size={14} className="text-muted" aria-hidden="true" />
+                        <Database
+                          size={14}
+                          className="text-ink-soft"
+                          aria-hidden="true"
+                        />
                         Data source
                       </span>
                       <span
@@ -214,13 +274,17 @@ export function Navbar() {
                         toggleLocale();
                         setAccountOpen(false);
                       }}
-                      className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface"
+                      className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/40"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <Languages size={14} className="text-muted" aria-hidden="true" />
+                        <Languages
+                          size={14}
+                          className="text-ink-soft"
+                          aria-hidden="true"
+                        />
                         Direction / Locale
                       </span>
-                      <span className="font-mono text-[11px] font-semibold text-muted uppercase">
+                      <span className="font-mono text-[11px] font-semibold text-ink-soft uppercase">
                         {locale === "fr" ? "LTR · FR" : "RTL · AR"}
                       </span>
                     </button>
@@ -231,7 +295,7 @@ export function Navbar() {
                       type="button"
                       role="menuitem"
                       onClick={handleLogout}
-                      className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-terracotta transition-colors hover:bg-terracotta-soft"
+                      className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-terracotta transition-colors hover:bg-terracotta-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta/40"
                     >
                       <LogOut size={14} aria-hidden="true" />
                       Sign out
@@ -251,14 +315,14 @@ export function Navbar() {
             aria-expanded={mobileOpen}
             aria-controls="app-mobile-drawer"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/35 lg:hidden"
+            className="btn-press inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-ink transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 lg:hidden"
           >
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         )}
       </nav>
 
-      {/* Mobile drawer */}
+      {/* Mobile navigation drawer */}
       {user && mobileOpen && (
         <div
           id="app-mobile-drawer"
@@ -266,16 +330,16 @@ export function Navbar() {
         >
           <div className="mb-4 flex items-center justify-between rounded-xl border border-border bg-canvas px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand font-mono text-xs font-semibold text-white">
                 {getInitials(user.fullName)}
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
-                <p className="truncate text-xs text-muted">{user.email}</p>
+                <p className="truncate text-xs text-ink-soft">{user.email}</p>
               </div>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 user.role === "teacher"
                   ? "bg-ochre-soft text-ochre"
                   : "bg-sage text-forest"
@@ -287,7 +351,7 @@ export function Navbar() {
 
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const active = item.match(location.pathname);
+              const active = activeItem?.to === item.to;
               return (
                 <Link
                   key={item.to}
@@ -296,8 +360,8 @@ export function Navbar() {
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-sage text-forest font-semibold"
-                      : "text-ink hover:bg-surface"
+                      ? "bg-sage font-semibold text-forest"
+                      : "text-ink hover:bg-canvas"
                   }`}
                 >
                   {item.label}

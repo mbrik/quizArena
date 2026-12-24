@@ -87,7 +87,7 @@ function AppRoutes() {
         path="/arena/:quizId"
         element={
           <RequireAuth>
-            <AppShellLayout hideFooter>
+            <AppShellLayout hideFooter showReadingProgress={false}>
               <TimedArenaPage />
             </AppShellLayout>
           </RequireAuth>
