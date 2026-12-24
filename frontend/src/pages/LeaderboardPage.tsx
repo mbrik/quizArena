@@ -12,6 +12,7 @@ import { SlidingTabs } from "../components/ui/SlidingTabs";
 import { useAuth } from "../context/AuthContext";
 import { useScrollParallax } from "../hooks/useScrollScrub";
 import { api } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { LeaderboardEntry, QuizSummary } from "../types/quizarena";
 
 type SortMode = "rank" | "speed";
@@ -64,6 +65,7 @@ function podiumMeta(rank: number): {
 
 export function LeaderboardPage() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedQuizId = searchParams.get("quizId") || "";
 
@@ -146,31 +148,31 @@ export function LeaderboardPage() {
       <header className="flex flex-col gap-6 border-b border-ink/12 pb-10 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-[11px] font-semibold tracking-[0.14em] text-ink-soft uppercase">
-            Academic Standings · Weighted Ledger
+            {t.leaderboard.eyebrow}
           </p>
           <h1 className="font-display mt-3.5 text-4xl leading-[1.08] font-semibold tracking-tight text-ink sm:text-5xl lg:text-[54px]">
-            Quiz <span className="italic text-forest">leaderboard.</span>
+            {t.leaderboard.title}{" "}
+            <span className="italic text-forest">{t.leaderboard.titleHighlight}</span>
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-soft sm:text-base">
-            Ordered by weighted score descending, with fastest completion time breaking
-            ties. Select any Top-3 plaque to inspect full honors.
+            {t.leaderboard.subtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <SlidingTabs<SortMode>
             items={[
-              { id: "rank", label: "By rank" },
-              { id: "speed", label: "Fastest" },
+              { id: "rank", label: t.leaderboard.sortRank },
+              { id: "speed", label: t.leaderboard.sortFastest },
             ]}
             value={sortMode}
             onChange={setSortMode}
-            ariaLabel="Sort leaderboard"
+            ariaLabel={t.leaderboard.title}
             variant="segmented"
           />
 
           <label htmlFor="leaderboard-quiz-filter" className="sr-only">
-            Filter leaderboard by quiz
+            {t.leaderboard.allAssessments}
           </label>
           <select
             id="leaderboard-quiz-filter"
@@ -178,7 +180,7 @@ export function LeaderboardPage() {
             onChange={(e) => handleQuizFilter(e.target.value)}
             className="h-11 rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/10"
           >
-            <option value="">All assessments</option>
+            <option value="">{t.leaderboard.allAssessments}</option>
             {quizzes.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.title}
@@ -226,15 +228,17 @@ export function LeaderboardPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-2.5">
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-3 py-0.5 text-[11px] font-semibold text-[#f4d799]">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-3 py-0.5 text-[11px] font-semibold text-[#f4d799]">
                             <Trophy size={11} aria-hidden="true" />
-                            1st Place · Champion
+                            {t.leaderboard.championLabel}
                           </span>
                           <h2 className="font-display text-2xl font-semibold text-white sm:text-[26px]">
-                            {entry.studentName}
+                            <span dir="auto" className="[unicode-bidi:isolate]">
+                              {entry.studentName}
+                            </span>
                             {mine && (
                               <span className="ms-2 rounded-full bg-white/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
-                                You
+                                {t.leaderboard.youBadge}
                               </span>
                             )}
                           </h2>
@@ -262,7 +266,7 @@ export function LeaderboardPage() {
                           </span>
                         </div>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#f4d799]">
-                          Inspect
+                          {t.leaderboard.inspect}
                           <ArrowUpRight
                             size={13}
                             className="cta-arrow cta-arrow-ne"
@@ -354,9 +358,9 @@ export function LeaderboardPage() {
         ) : displayedEntries.length === 0 ? (
           <EmptyState
             icon={Trophy}
-            eyebrow="No Standings"
-            title="No ranked submissions yet."
-            description="Completed student attempts for this assessment selection will populate the leaderboard automatically."
+            eyebrow={t.leaderboard.emptyEyebrow}
+            title={t.leaderboard.emptyTitle}
+            description={t.leaderboard.emptyDesc}
           />
         ) : (
           <>
@@ -365,22 +369,22 @@ export function LeaderboardPage() {
                 <thead>
                   <tr className="border-b border-border bg-canvas text-[11px] font-semibold tracking-[0.12em] text-ink-soft uppercase">
                     <th scope="col" className="px-6 py-4 text-start">
-                      Rank
+                      {t.leaderboard.colRank}
                     </th>
                     <th scope="col" className="px-6 py-4 text-start">
-                      Student
+                      {t.leaderboard.colStudent}
                     </th>
                     <th scope="col" className="px-6 py-4 text-start">
-                      Assessment
+                      {t.leaderboard.colAssessment}
                     </th>
                     <th scope="col" className="px-6 py-4 text-end">
-                      Weighted Score
+                      {t.leaderboard.colScore}
                     </th>
                     <th scope="col" className="px-6 py-4 text-end">
-                      Accuracy
+                      {t.leaderboard.colAccuracy}
                     </th>
                     <th scope="col" className="px-6 py-4 text-end">
-                      Time
+                      {t.leaderboard.colTime}
                     </th>
                   </tr>
                 </thead>
@@ -576,35 +580,47 @@ export function LeaderboardPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-lg border border-border bg-canvas text-center">
+              <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-lg border border-border bg-canvas text-center rtl:divide-x-reverse">
                 <div className="p-3.5">
                   <p className="text-[10px] font-semibold tracking-[0.1em] text-ink-soft uppercase">
-                    Score
+                    {t.leaderboard.plaqueScore}
                   </p>
-                  <p className="tabular-num mt-1 font-mono text-sm font-semibold text-ink">
+                  <p
+                    dir="ltr"
+                    className="tabular-num mt-1 inline-block font-mono text-sm font-semibold text-ink [unicode-bidi:isolate]"
+                  >
                     {inspectedEntry.weightedScore}/{inspectedEntry.maxPoints}
                   </p>
                 </div>
                 <div className="p-3.5">
                   <p className="text-[10px] font-semibold tracking-[0.1em] text-ink-soft uppercase">
-                    Accuracy
+                    {t.leaderboard.plaqueAccuracy}
                   </p>
-                  <p className="tabular-num mt-1 font-mono text-sm font-semibold text-forest">
+                  <p
+                    dir="ltr"
+                    className="tabular-num mt-1 inline-block font-mono text-sm font-semibold text-forest [unicode-bidi:isolate]"
+                  >
                     {inspectedEntry.accuracyPercent}%
                   </p>
                 </div>
                 <div className="p-3.5">
                   <p className="text-[10px] font-semibold tracking-[0.1em] text-ink-soft uppercase">
-                    Time
+                    {t.leaderboard.plaqueTime}
                   </p>
-                  <p className="tabular-num mt-1 font-mono text-sm font-semibold text-ink">
+                  <p
+                    dir="ltr"
+                    className="tabular-num mt-1 inline-block font-mono text-sm font-semibold text-ink [unicode-bidi:isolate]"
+                  >
                     {inspectedEntry.completionSeconds}s
                   </p>
                 </div>
               </div>
 
               <p className="tabular-num mt-4 text-center font-mono text-[11px] text-ink-soft">
-                Recorded {new Date(inspectedEntry.submittedAt).toLocaleString()}
+                {t.leaderboard.recordedPrefix}{" "}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  {new Date(inspectedEntry.submittedAt).toLocaleString()}
+                </span>
               </p>
             </div>
           </PaperTiltCard>

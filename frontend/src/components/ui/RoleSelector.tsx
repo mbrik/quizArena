@@ -1,4 +1,5 @@
 import { BookOpen, GraduationCap } from "lucide-react";
+import { useI18n } from "../../lib/i18n";
 import type { UserRole } from "../../types/quizarena";
 
 interface RoleSelectorProps {
@@ -7,25 +8,27 @@ interface RoleSelectorProps {
   disabled?: boolean;
 }
 
-const roles = [
-  {
-    value: "student",
-    label: "Student",
-    description: "Learn and compete",
-    icon: GraduationCap,
-  },
-  {
-    value: "teacher",
-    label: "Teacher",
-    description: "Create assessments",
-    icon: BookOpen,
-  },
-] as const;
-
 export function RoleSelector({ value, onChange, disabled = false }: RoleSelectorProps) {
+  const { t } = useI18n();
+
+  const roles = [
+    {
+      value: "student",
+      label: t.roleStudent,
+      description: t.auth.roleStudentDesc,
+      icon: GraduationCap,
+    },
+    {
+      value: "teacher",
+      label: t.roleTeacher,
+      description: t.auth.roleTeacherDesc,
+      icon: BookOpen,
+    },
+  ] as const;
+
   return (
     <fieldset disabled={disabled}>
-      <legend className="mb-2 text-sm font-medium text-ink">I am a</legend>
+      <legend className="mb-2 text-sm font-medium text-ink">{t.auth.roleLegend}</legend>
 
       <div className="grid grid-cols-2 gap-3">
         {roles.map((role) => {

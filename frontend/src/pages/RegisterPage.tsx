@@ -9,6 +9,7 @@ import { Button } from "../components/ui/Button";
 import { RoleSelector } from "../components/ui/RoleSelector";
 
 import { useAuth } from "../context/AuthContext";
+import { useI18n } from "../lib/i18n";
 import { ApiError } from "../services/api/errors";
 
 import type { UserRole } from "../types/quizarena";
@@ -30,6 +31,7 @@ type FormErrors = Partial<Record<keyof RegisterForm, string>>;
 export function RegisterPage() {
   const navigate = useNavigate();
   const { register } = useAuth();
+  const { t } = useI18n();
 
   const [form, setForm] = useState<RegisterForm>({
     fullName: "",
@@ -167,11 +169,11 @@ export function RegisterPage() {
     <AuthLayout>
       <div className="mb-8">
         <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-[42px]">
-          Create your account.
+          {t.auth.registerTitle}
         </h1>
 
         <p className="mt-3 text-sm leading-relaxed text-muted">
-          Start your learning journey with QuizArena.
+          {t.auth.registerSubtitle}
         </p>
       </div>
 
@@ -179,10 +181,10 @@ export function RegisterPage() {
         <RoleSelector value={form.role} onChange={changeRole} disabled={loading} />
 
         <Input
-          label="Full name"
+          label={t.auth.fullNameLabel}
           name="fullName"
           autoComplete="name"
-          placeholder="Enter your full name"
+          placeholder={t.auth.fullNamePlaceholder}
           value={form.fullName}
           error={errors.fullName}
           onChange={(event) => updateField("fullName", event.target.value)}
@@ -191,11 +193,12 @@ export function RegisterPage() {
         />
 
         <Input
-          label="Email address"
+          label={t.auth.emailLabel}
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="you@example.com"
+          dir="ltr"
+          placeholder={t.auth.emailPlaceholder}
           value={form.email}
           error={errors.email}
           onChange={(event) => updateField("email", event.target.value)}
@@ -206,9 +209,10 @@ export function RegisterPage() {
         {form.role === "teacher" && (
           <div>
             <Input
-              label="Teacher invitation code"
+              label={t.auth.invitationLabel}
               name="invitationCode"
-              placeholder="Enter your invitation code"
+              dir="ltr"
+              placeholder={t.auth.invitationPlaceholder}
               value={form.invitationCode}
               error={errors.invitationCode}
               onChange={(event) => updateField("invitationCode", event.target.value)}
@@ -218,16 +222,16 @@ export function RegisterPage() {
             />
 
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
-              An invitation is required to create a teacher account.
+              {t.auth.invitationHint}
             </p>
           </div>
         )}
 
         <PasswordInput
-          label="Password"
+          label={t.auth.passwordLabel}
           name="password"
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder={t.auth.newPasswordPlaceholder}
           value={form.password}
           error={errors.password}
           onChange={(event) => updateField("password", event.target.value)}
@@ -236,10 +240,10 @@ export function RegisterPage() {
         />
 
         <PasswordInput
-          label="Confirm password"
+          label={t.auth.confirmPasswordLabel}
           name="confirmPassword"
           autoComplete="new-password"
-          placeholder="Re-enter your password"
+          placeholder={t.auth.confirmPasswordPlaceholder}
           value={form.confirmPassword}
           error={errors.confirmPassword}
           onChange={(event) => updateField("confirmPassword", event.target.value)}
@@ -254,17 +258,21 @@ export function RegisterPage() {
         )}
 
         <Button type="submit" loading={loading} className="mt-3 w-full">
-          {loading ? "Creating your account..." : `Create ${form.role} account`}
+          {loading
+            ? t.auth.creatingAccount
+            : form.role === "teacher"
+              ? t.auth.createTeacherBtn
+              : t.auth.createStudentBtn}
         </Button>
       </form>
 
       <p className="mt-7 text-center text-sm text-muted">
-        Already have an account?{" "}
+        {t.auth.hasAccount}{" "}
         <Link
           to="/login"
           className="font-semibold text-ink underline-offset-4 hover:underline"
         >
-          Log in
+          {t.navLogin}
         </Link>
       </p>
     </AuthLayout>

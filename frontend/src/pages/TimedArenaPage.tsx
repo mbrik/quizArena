@@ -22,9 +22,10 @@ import { CountUp } from "../components/ui/CountUp";
 import { EditorialBotanicalAccent } from "../components/ui/EditorialBotanicalAccent";
 import { PaperTiltCard } from "../components/ui/PaperTiltCard";
 import { useAuth } from "../context/AuthContext";
-import { useReadingProgressRef } from "../hooks/useScrollScrub";
 import { api } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { AttemptResult, AttemptStartResponse } from "../types/quizarena";
+import { ScrollProgressBar } from "../components/ui/ScrollProgressBar";
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, totalSeconds);
@@ -85,6 +86,7 @@ export function TimedArenaPage() {
   const { quizId } = useParams<{ quizId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useI18n();
 
   const [attempt, setAttempt] = useState<AttemptStartResponse | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -104,9 +106,6 @@ export function TimedArenaPage() {
 
   // Per-question review accordion state on Results view
   const [expandedReviewIds, setExpandedReviewIds] = useState<Record<string, boolean>>({});
-
-  // Reading progress hairline active during Results review
-  const resultsProgressRef = useReadingProgressRef();
 
   const serverClockOffsetRef = useRef<number>(0);
   const autoSubmittedRef = useRef<boolean>(false);
@@ -288,12 +287,8 @@ export function TimedArenaPage() {
     return (
       <main className="mx-auto flex max-w-3xl flex-col items-center justify-center px-6 py-28 text-center">
         <LoaderCircle size={28} className="animate-spin text-forest" aria-hidden="true" />
-        <p className="mt-4 text-sm font-semibold text-ink">
-          Preparing your timed assessment…
-        </p>
-        <p className="mt-1 text-xs text-ink-soft">
-          Synchronizing UTC deadline with the server.
-        </p>
+        <p className="mt-4 text-sm font-semibold text-ink">{t.arena.preparing}</p>
+        <p className="mt-1 text-xs text-ink-soft">{t.arena.syncingUtc}</p>
       </main>
     );
   }
@@ -306,8 +301,8 @@ export function TimedArenaPage() {
           to="/dashboard"
           className="inline-flex items-center gap-2 text-sm font-semibold text-ink hover:underline"
         >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back to dashboard
+          <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" />
+          {t.arena.backToDashboard}
         </Link>
       </main>
     );
@@ -350,16 +345,7 @@ export function TimedArenaPage() {
 
     return (
       <>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent"
-        >
-          <div
-            ref={resultsProgressRef}
-            className="h-full w-full origin-left bg-forest opacity-0 will-change-transform"
-            style={{ transform: "scaleX(0)" }}
-          />
-        </div>
+        <ScrollProgressBar />
 
         <main className="animate-editorial-in mx-auto max-w-5xl space-y-12 px-5 py-12 sm:px-6">
           {/* Asymmetric Scorecard + Deep Chalkboard-Forest Honors Certificate */}
@@ -368,7 +354,7 @@ export function TimedArenaPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-ink-soft uppercase">
-                    Assessment Scorecard
+                    {t.arena.scorecard}
                   </p>
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
@@ -379,8 +365,8 @@ export function TimedArenaPage() {
                   >
                     <CheckCircle2 size={13} aria-hidden="true" />
                     {result.status === "submitted"
-                      ? "Submitted on time"
-                      : "Auto-submitted at deadline"}
+                      ? t.arena.submittedOnTime
+                      : t.arena.autoSubmittedDeadline}
                   </span>
                 </div>
 
@@ -442,7 +428,7 @@ export function TimedArenaPage() {
                   className="btn-press cta-glide inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
                 >
                   <Trophy size={15} aria-hidden="true" />
-                  View leaderboard
+                  {t.arena.viewLeaderboard}
                   <ArrowUpRight
                     size={16}
                     className="cta-arrow cta-arrow-ne"
@@ -456,14 +442,14 @@ export function TimedArenaPage() {
                   className="btn-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-canvas"
                 >
                   <RotateCcw size={15} aria-hidden="true" />
-                  Retry quiz
+                  {t.arena.retryQuiz}
                 </button>
 
                 <Link
                   to="/dashboard"
                   className="btn-press inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-white px-4 py-2.5 text-sm font-medium text-ink-soft hover:border-border-strong hover:text-ink"
                 >
-                  Dashboard
+                  {t.arena.dashboard}
                 </Link>
               </div>
             </div>
@@ -711,7 +697,11 @@ export function TimedArenaPage() {
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-soft">
               <Lock size={12} className="text-forest" aria-hidden="true" />
               <span className="tabular-num">
-                Server clock · {answeredCount} of {totalQ} answered
+                {t.arena.serverClock} ·{" "}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  {answeredCount} / {totalQ}
+                </span>{" "}
+                {t.arena.answered}
               </span>
             </p>
           </div>
@@ -770,7 +760,7 @@ export function TimedArenaPage() {
               className="btn-press inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink-soft hover:border-border-strong hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
             >
               <LogOut size={13} aria-hidden="true" />
-              <span>Exit</span>
+              <span>{t.arena.exit}</span>
             </button>
           </div>
         </div>
@@ -782,8 +772,12 @@ export function TimedArenaPage() {
           className="flex items-center gap-2.5 rounded-xl border border-ochre-border bg-ochre-soft px-4 py-3 text-xs font-medium text-ochre"
         >
           <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
-          Tab switch noted ({tabSwitchCount}×). Stay on this folio until your answers are
-          submitted.
+          <span>
+            <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+              ({tabSwitchCount}×)
+            </span>{" "}
+            {t.arena.tabSwitchNote}
+          </span>
         </div>
       )}
 
@@ -837,9 +831,12 @@ export function TimedArenaPage() {
       {/* Elevated Archival Exam Folio Sheet */}
       <article className="surface-folio rounded-2xl border border-border-strong p-7 sm:p-11">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
-          <p className="tabular-num font-mono text-xs font-semibold tracking-[0.1em] text-forest uppercase">
-            Question {String(currentIndex + 1).padStart(2, "0")}{" "}
-            <span className="text-ink-soft">/ {String(totalQ).padStart(2, "0")}</span>
+            <p className="tabular-num font-mono text-xs font-semibold tracking-[0.1em] text-forest uppercase">
+            {t.arena.question}{" "}
+            <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+              {String(currentIndex + 1).padStart(2, "0")}{" "}
+              <span className="text-ink-soft">/ {String(totalQ).padStart(2, "0")}</span>
+            </span>
           </p>
           <span className="tabular-num rounded-full border border-border bg-canvas px-3 py-1 font-mono text-xs font-semibold text-ink">
             {activeQuestion.weight} {activeQuestion.weight === 1 ? "pt" : "pts"}
@@ -921,8 +918,8 @@ export function TimedArenaPage() {
             onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
             className="btn-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink transition-colors hover:border-border-strong hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
-            Previous
+            <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" />
+            {t.arena.previous}
           </button>
 
           <div className="flex items-center gap-3">
@@ -932,10 +929,10 @@ export function TimedArenaPage() {
                 onClick={() => setCurrentIndex((prev) => Math.min(totalQ - 1, prev + 1))}
                 className="btn-press cta-glide inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
               >
-                Next question
+                {t.arena.nextQuestion}
                 <ArrowRight
                   size={16}
-                  className="cta-arrow cta-arrow-e"
+                  className="cta-arrow cta-arrow-e rtl:rotate-180"
                   aria-hidden="true"
                 />
               </button>
@@ -951,7 +948,10 @@ export function TimedArenaPage() {
                 ) : (
                   <Send size={15} aria-hidden="true" />
                 )}
-                Submit answers ({answeredCount}/{totalQ})
+                {t.arena.submitAnswers}{" "}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  ({answeredCount}/{totalQ})
+                </span>
               </button>
             )}
           </div>
@@ -975,21 +975,22 @@ export function TimedArenaPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-[11px] font-semibold tracking-[0.14em] text-ink-soft uppercase">
-              Leave Assessment?
+              {t.arena.leaveEyebrow}
             </p>
             <h2
               id="exit-modal-title"
               className="font-display mt-2 text-2xl font-semibold text-ink"
             >
-              The server timer keeps running.
+              {t.arena.leaveTitle}
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-ink-soft">
-              You have answered{" "}
-              <span className="tabular-num font-mono font-semibold text-ink">
-                {answeredCount} of {totalQ}
+              <span
+                dir="ltr"
+                className="tabular-num inline-block font-mono font-semibold text-ink [unicode-bidi:isolate]"
+              >
+                {answeredCount} / {totalQ}
               </span>{" "}
-              questions. Continue your session, submit your answers now, or return to the
-              dashboard.
+              {t.arena.answered}.
             </p>
 
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
@@ -1002,21 +1003,21 @@ export function TimedArenaPage() {
                 }}
                 className="btn-press inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
               >
-                Continue exam
+                {t.arena.continueExam}
               </button>
               <button
                 type="button"
                 onClick={() => void handleSubmit()}
                 className="btn-press inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-forest/30 bg-sage px-4 text-sm font-semibold text-forest hover:bg-sage/80"
               >
-                Submit now
+                {t.arena.submitNow}
               </button>
               <button
                 type="button"
                 onClick={() => navigate("/dashboard")}
                 className="btn-press inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-white px-4 text-sm font-medium text-ink-soft hover:border-border-strong hover:bg-canvas hover:text-ink"
               >
-                Leave
+                {t.arena.leave}
               </button>
             </div>
           </div>

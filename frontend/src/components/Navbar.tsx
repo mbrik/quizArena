@@ -7,31 +7,23 @@ import {
   useState,
 } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Languages, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../lib/i18n";
+import { getDisplayFullName, getUserInitials } from "../utils/userDisplay";
 import { Logo } from "./Logo";
 import { ApiModeSwitch } from "./ui/ApiModeSwitch";
+import { LanguageSwitcher } from "./ui/LanguageSwitcher";
+
 interface NavItem {
   label: string;
   to: string;
   match: (pathname: string) => boolean;
 }
 
-function getInitials(name: string): string {
-  const parts = name
-    .replace(/^(prof\.|dr\.)\s*/i, "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "QA";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 export function Navbar() {
   const { user, logout } = useAuth();
-  const { locale, toggleLocale } = useI18n();
+  const { locale, t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -53,34 +45,34 @@ export function Navbar() {
       user?.role === "teacher"
         ? [
             {
-              label: "Dashboard",
+              label: t.navDashboard,
               to: "/dashboard",
               match: (p) => p === "/dashboard" || p.startsWith("/insights"),
             },
             {
-              label: "Quiz Builder",
+              label: t.navBuilder,
               to: "/builder",
               match: (p) => p === "/builder" || p.startsWith("/builder/"),
             },
             {
-              label: "Leaderboard",
+              label: t.navLeaderboard,
               to: "/leaderboard",
               match: (p) => p === "/leaderboard",
             },
           ]
         : [
             {
-              label: "Dashboard",
+              label: t.navDashboard,
               to: "/dashboard",
               match: (p) => p === "/dashboard" || p.startsWith("/arena"),
             },
             {
-              label: "Leaderboard",
+              label: t.navLeaderboard,
               to: "/leaderboard",
               match: (p) => p === "/leaderboard",
             },
           ],
-    [user?.role],
+    [t.navBuilder, t.navDashboard, t.navLeaderboard, user?.role],
   );
 
   const activeItem = navItems.find((item) => item.match(location.pathname));
@@ -142,7 +134,9 @@ export function Navbar() {
     }
   };
 
-  const roleLabel = user?.role === "teacher" ? "Teacher" : "Student";
+  const roleLabel = user?.role === "teacher" ? t.roleTeacher : t.roleStudent;
+  const displayName = getDisplayFullName(user);
+  const avatarInitials = getUserInitials(user);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-white/94 backdrop-blur-xs">
@@ -195,7 +189,9 @@ export function Navbar() {
 
         {/* Desktop right controls */}
         {user && (
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="hidden items-center gap-2.5 lg:flex">
+            <LanguageSwitcher variant="compact" />
+
             <span
               className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wide ${
                 user.role === "teacher"
@@ -216,9 +212,9 @@ export function Navbar() {
                 className="btn-press inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-white px-2.5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-border-strong hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand font-mono text-[11px] font-semibold text-white">
-                  {getInitials(user.fullName)}
+                  {avatarInitials}
                 </span>
-                <span className="max-w-[140px] truncate">{user.fullName}</span>
+                <span className="max-w-[150px] truncate">{displayName}</span>
                 <ChevronDown
                   size={15}
                   className={`text-ink-soft transition-transform duration-150 ${
@@ -231,41 +227,27 @@ export function Navbar() {
               {accountOpen && (
                 <div
                   role="menu"
-                  className="animate-editorial-in absolute end-0 mt-2 w-64 rounded-xl border border-border-strong bg-white p-2 shadow-[0_10px_28px_-14px_rgba(23,23,23,0.18)]"
+                  className="animate-editorial-in absolute end-0 mt-2 w-72 rounded-xl border border-border-strong bg-white p-2 shadow-[0_12px_32px_-14px_rgba(23,23,23,0.2)]"
                 >
                   <div className="border-b border-border px-3 py-2.5">
                     <p className="truncate text-sm font-semibold text-ink">
-                      {user.fullName}
+                      {displayName}
                     </p>
                     <p className="truncate text-xs text-ink-soft">{user.email}</p>
                   </div>
 
-                  <div className="space-y-1 py-1.5">
-                    <div className="px-2 py-1">
-                      <ApiModeSwitch />
-                    </div>
+                  <div className="space-y-2.5 px-1.5 py-2.5">
+                    <ApiModeSwitch variant="menu" />
 
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        toggleLocale();
-                        setAccountOpen(false);
-                      }}
-                      className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest/40"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Languages
-                          size={14}
-                          className="text-ink-soft"
-                          aria-hidden="true"
-                        />
-                        Direction / Locale
-                      </span>
-                      <span className="font-mono text-[11px] font-semibold text-ink-soft uppercase">
-                        {locale === "fr" ? "LTR · FR" : "RTL · AR"}
-                      </span>
-                    </button>
+                    <div className="space-y-1.5 px-1">
+                      <p className="text-[10px] font-semibold tracking-[0.1em] text-ink-soft uppercase">
+                        {t.languageLabel}
+                      </p>
+                      <LanguageSwitcher
+                        variant="segmented"
+                        onSelect={() => setAccountOpen(false)}
+                      />
+                    </div>
                   </div>
 
                   <div className="border-t border-border pt-1.5">
@@ -276,7 +258,7 @@ export function Navbar() {
                       className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-terracotta transition-colors hover:bg-terracotta-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terracotta/40"
                     >
                       <LogOut size={14} aria-hidden="true" />
-                      Sign out
+                      {t.navLogout}
                     </button>
                   </div>
                 </div>
@@ -309,10 +291,10 @@ export function Navbar() {
           <div className="mb-4 flex items-center justify-between rounded-xl border border-border bg-canvas px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand font-mono text-xs font-semibold text-white">
-                {getInitials(user.fullName)}
+                {avatarInitials}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
+                <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
                 <p className="truncate text-xs text-ink-soft">{user.email}</p>
               </div>
             </div>
@@ -348,23 +330,26 @@ export function Navbar() {
             })}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-            <ApiModeSwitch />
-            <button
-              type="button"
-              onClick={toggleLocale}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-medium text-ink"
-            >
-              <Languages size={13} aria-hidden="true" />
-              {locale === "fr" ? "Switch to AR (RTL)" : "Switch to FR (LTR)"}
-            </button>
+          <div className="mt-4 space-y-3 border-t border-border pt-4">
+            <ApiModeSwitch variant="menu" />
+
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-medium text-ink-soft">{t.languageLabel}</span>
+              <div className="w-40">
+                <LanguageSwitcher
+                  variant="segmented"
+                  onSelect={() => setMobileOpen(false)}
+                />
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={handleLogout}
-              className="ms-auto inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-terracotta-border bg-terracotta-soft px-3.5 text-xs font-semibold text-terracotta"
+              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-terracotta-border bg-terracotta-soft px-3.5 text-xs font-semibold text-terracotta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/40"
             >
               <LogOut size={14} aria-hidden="true" />
-              Sign out
+              {t.navLogout}
             </button>
           </div>
         </div>
