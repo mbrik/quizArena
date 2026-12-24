@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { CloudLightning, Loader2 } from "lucide-react";
+import { CloudLightning, LoaderCircle } from "lucide-react";
 import { api, isMockModeEnabled, subscribeColdStart } from "../lib/api";
-import { useI18n } from "../lib/i18n";
 
 export function ColdStartBanner() {
-  const { t } = useI18n();
   const [isWaking, setIsWaking] = useState(false);
   const [endpoint, setEndpoint] = useState<string | undefined>();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -18,10 +16,9 @@ export function ColdStartBanner() {
       }
     });
 
-    // Proactive /health warm-up ping on app boot in Live API mode
     if (!isMockModeEnabled()) {
       api.checkHealth().catch(() => {
-        // Handled gracefully by individual views if backend is unreachable
+        // Handled cleanly by page-level ErrorBanner
       });
     }
 
@@ -42,18 +39,27 @@ export function ColdStartBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-amber-950"
+      className="border-b border-ochre-border bg-ochre-soft px-5 py-2.5 text-ink"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm">
-        <div className="flex items-start gap-3">
-          <CloudLightning className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs sm:px-6 lg:px-10">
+        <div className="flex items-start gap-2.5">
+          <CloudLightning
+            size={16}
+            className="mt-0.5 shrink-0 text-ochre"
+            aria-hidden="true"
+          />
           <div>
-            <p className="font-semibold">{t.coldStartTitle}</p>
-            <p className="text-xs text-amber-800">{t.coldStartBody}</p>
+            <p className="font-semibold text-ink">
+              Waking up the backend server (free-tier cold start)…
+            </p>
+            <p className="text-muted">
+              The API sleeps after 15 minutes of inactivity (~30s wake time). Please wait
+              without refreshing.
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <div className="tabular-num inline-flex items-center gap-2 rounded-full border border-ochre-border bg-white px-3 py-1 font-mono text-[11px] font-medium text-ochre">
+          <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
           <span>
             {endpoint ? `${endpoint} · ` : ""}
             {elapsedSeconds}s / ~30s

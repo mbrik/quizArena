@@ -1,18 +1,20 @@
 import { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AppShellLayout } from "./components/AppShellLayout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { I18nProvider } from "./lib/i18n";
 import { DashboardPage } from "./pages/DashboardPage";
+import { LandingPage } from "./pages/LandingPage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { QuizBuilderPage } from "./pages/QuizBuilderPage";
+import { QuizInsightsPage } from "./pages/QuizInsightsPage";
+import { RegisterPage } from "./pages/RegisterPage";
 import { TimedArenaPage } from "./pages/TimedArenaPage";
 import { UserRole } from "./types/quizarena";
-import { LandingPage } from "./pages/LandingPage";
-import { RegisterPage } from "./pages/RegisterPage";
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) {
@@ -24,11 +26,11 @@ function RequireAuth({ children }: { children: ReactNode }) {
 function RequireRole({ role, children }: { role: UserRole; children: ReactNode }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== role) return <Navigate to="/" replace />;
+  if (user.role !== role) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
-function AppShell() {
+function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
@@ -41,8 +43,9 @@ function AppShell() {
         path="/dashboard"
         element={
           <RequireAuth>
-            <Navbar />
-            <DashboardPage />
+            <AppShellLayout>
+              <DashboardPage />
+            </AppShellLayout>
           </RequireAuth>
         }
       />
@@ -51,8 +54,31 @@ function AppShell() {
         path="/builder"
         element={
           <RequireRole role="teacher">
-            <Navbar />
-            <QuizBuilderPage />
+            <AppShellLayout>
+              <QuizBuilderPage />
+            </AppShellLayout>
+          </RequireRole>
+        }
+      />
+
+      <Route
+        path="/builder/:quizId"
+        element={
+          <RequireRole role="teacher">
+            <AppShellLayout>
+              <QuizBuilderPage />
+            </AppShellLayout>
+          </RequireRole>
+        }
+      />
+
+      <Route
+        path="/insights/:quizId"
+        element={
+          <RequireRole role="teacher">
+            <AppShellLayout>
+              <QuizInsightsPage />
+            </AppShellLayout>
           </RequireRole>
         }
       />
@@ -61,8 +87,9 @@ function AppShell() {
         path="/arena/:quizId"
         element={
           <RequireAuth>
-            <Navbar />
-            <TimedArenaPage />
+            <AppShellLayout hideFooter>
+              <TimedArenaPage />
+            </AppShellLayout>
           </RequireAuth>
         }
       />
@@ -71,8 +98,9 @@ function AppShell() {
         path="/leaderboard"
         element={
           <RequireAuth>
-            <Navbar />
-            <LeaderboardPage />
+            <AppShellLayout>
+              <LeaderboardPage />
+            </AppShellLayout>
           </RequireAuth>
         }
       />
@@ -88,7 +116,7 @@ export function App() {
       <I18nProvider>
         <AuthProvider>
           <BrowserRouter>
-            <AppShell />
+            <AppRoutes />
           </BrowserRouter>
         </AuthProvider>
       </I18nProvider>

@@ -1,8 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
 
 @import "tailwindcss";
 
 @theme {
+  /* Core palette from Landing & Login (single source of truth) */
   --color-brand: #171717;
   --color-brand-hover: #333333;
 
@@ -17,6 +18,79 @@
   --color-ink: #171717;
   --color-muted: #6b7280;
 
-  --font-sans: "DM Sans", sans-serif;
+  /* Harmonizing editorial semantic tokens */
+  --color-canvas: #fafaf8;
+  --color-forest-dark: #264037;
+  --color-ochre: #9a6518;
+  --color-ochre-soft: #fbf4e6;
+  --color-ochre-border: #ecd7ad;
+  --color-terracotta: #a93f32;
+  --color-terracotta-soft: #fdf2f0;
+  --color-terracotta-border: #f1cbc4;
+  --color-pewter: #5c6b7a;
+  --color-pewter-soft: #f1f4f7;
+  --color-bronze: #8e522d;
+  --color-bronze-soft: #f8efe9;
+
+  /* Typography */
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  .tabular-num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes subtleFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes optionFeedback {
+  0% {
+    transform: scale(0.995);
+  }
+  50% {
+    transform: scale(1.005);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-editorial-in {
+  animation: subtleFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-option-select {
+  animation: optionFeedback 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-editorial-in,
+  .animate-option-select {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,4 +1,6 @@
 export type UserRole = "teacher" | "student";
+export type QuestionDifficulty = "easy" | "medium" | "hard";
+export type QuizStatus = "draft" | "published" | "closed";
 
 export interface User {
   id: string;
@@ -21,8 +23,11 @@ export interface QuizSummary {
   questionCount: number;
   totalPoints: number;
   isPublished: boolean;
+  status?: QuizStatus;
+  difficulty?: QuestionDifficulty;
   createdBy: string;
   coverImageUrl?: string;
+  createdAt?: string;
 }
 
 export interface QuestionOption {
@@ -34,10 +39,13 @@ export interface QuestionOption {
  * Authoring DTO — used ONLY in Teacher builder & import flows.
  */
 export interface AuthorQuestionInput {
+  id?: string;
   prompt: string;
   options: [string, string, string, string];
   correctIndex: number;
   weight: number;
+  difficulty?: QuestionDifficulty;
+  explanation?: string;
   imageUrl?: string;
 }
 
@@ -50,6 +58,7 @@ export interface ArenaQuestion {
   prompt: string;
   options: QuestionOption[];
   weight: number;
+  difficulty?: QuestionDifficulty;
   imageUrl?: string;
 }
 
@@ -68,6 +77,18 @@ export interface AttemptSubmitPayload {
   answers: Record<string, string>;
 }
 
+export interface AttemptCorrectionItem {
+  questionId: string;
+  prompt: string;
+  selectedOptionId: string | null;
+  correctOptionId: string;
+  options: QuestionOption[];
+  isCorrect: boolean;
+  pointsAwarded: number;
+  maxPoints: number;
+  explanation?: string;
+}
+
 export interface AttemptResult {
   attemptId: string;
   quizId: string;
@@ -78,7 +99,24 @@ export interface AttemptResult {
   correctCount: number;
   totalQuestions: number;
   durationSeconds: number;
-  status: "submitted" | "expired_auto_submitted";
+  status: "submitted" | "expired_auto_submitted" | "expired";
+  submittedAt: string;
+  correctionAvailable?: boolean;
+  correction?: AttemptCorrectionItem[] | null;
+}
+
+export interface StudentAttemptRecord {
+  attemptId: string;
+  quizId: string;
+  quizTitle: string;
+  category: string;
+  earnedPoints: number;
+  maxPoints: number;
+  percentage: number;
+  correctCount: number;
+  totalQuestions: number;
+  durationSeconds: number;
+  status: "submitted" | "expired_auto_submitted" | "expired";
   submittedAt: string;
 }
 
@@ -100,7 +138,7 @@ export interface DirtyImportReport {
 export interface OpenTdbImportRequest {
   amount: number;
   categoryId?: number;
-  difficulty?: "easy" | "medium" | "hard";
+  difficulty?: QuestionDifficulty;
   simulateDowntime?: boolean;
 }
 

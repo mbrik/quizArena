@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<Props, State> {
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      errorMessage: error.message || "Erreur inattendue dans l'interface.",
+      errorMessage: error.message || "An unexpected interface error occurred.",
     };
   }
 
@@ -35,28 +35,28 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-          <div className="w-full max-w-lg rounded-2xl border border-rose-200 bg-white p-8 shadow-sm">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-              <AlertTriangle className="h-6 w-6" />
+        <div className="flex min-h-dvh items-center justify-center bg-canvas p-6 text-ink">
+          <div className="w-full max-w-lg rounded-xl border border-border bg-white p-8">
+            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg border border-terracotta-border bg-terracotta-soft text-terracotta">
+              <AlertTriangle size={20} strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">
-              Une erreur inattendue est survenue
+            <h1 className="font-display text-2xl font-semibold text-ink">
+              Something went wrong.
             </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              QuizArena a intercepté le problème pour éviter un écran blanc. Vous pouvez
-              revenir à l&apos;accueil en toute sécurité.
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              QuizArena caught an unexpected rendering error to protect your session. You
+              can safely reload and continue.
             </p>
-            <div className="mt-4 rounded-lg bg-slate-100 p-3 font-mono text-xs text-slate-700">
+            <div className="mt-4 rounded-lg border border-border bg-surface p-3 font-mono text-xs text-muted">
               {this.state.errorMessage}
             </div>
             <button
               type="button"
               onClick={this.handleReset}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              className="mt-6 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
             >
-              <RotateCcw className="h-4 w-4" />
-              Recharger QuizArena
+              <RotateCcw size={15} aria-hidden="true" />
+              Reload QuizArena
             </button>
           </div>
         </div>

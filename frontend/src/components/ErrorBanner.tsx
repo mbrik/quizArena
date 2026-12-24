@@ -13,7 +13,7 @@ export function ErrorBanner({ error, onRetry }: ErrorBannerProps) {
   const status = isApiError ? error.status : undefined;
   const code = isApiError ? error.code : "SERVER_ERROR";
   const message =
-    error instanceof Error ? error.message : "Une erreur inattendue s'est produite.";
+    error instanceof Error ? error.message : "An unexpected error occurred.";
 
   const isNetworkOrExternal = code === "NETWORK_ERROR" || code === "EXTERNAL_API_DOWN";
   const isPermission = code === "UNAUTHORIZED" || code === "FORBIDDEN";
@@ -23,26 +23,31 @@ export function ErrorBanner({ error, onRetry }: ErrorBannerProps) {
   return (
     <div
       role="alert"
-      className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-900"
+      className="rounded-xl border border-terracotta-border bg-terracotta-soft px-5 py-4 text-ink"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <Icon className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <Icon
+            size={18}
+            strokeWidth={1.75}
+            className="mt-0.5 shrink-0 text-terracotta"
+            aria-hidden="true"
+          />
           <div>
-            <p className="text-sm font-semibold">
-              {status ? `Erreur HTTP ${status}` : "Incident de communication"}
+            <p className="text-xs font-semibold tracking-wider text-terracotta uppercase">
+              {status ? `Request Error · HTTP ${status}` : "Connection Notice"}
             </p>
-            <p className="mt-0.5 text-sm text-rose-800">{message}</p>
+            <p className="mt-0.5 text-sm text-ink">{message}</p>
           </div>
         </div>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-terracotta-border bg-white px-3 py-1.5 text-xs font-semibold text-terracotta transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/30"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Réessayer
+            <RefreshCw size={13} aria-hidden="true" />
+            Try again
           </button>
         )}
       </div>
