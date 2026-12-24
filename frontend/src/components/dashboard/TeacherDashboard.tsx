@@ -26,7 +26,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useScrollParallax } from "../../hooks/useScrollScrub";
 import { api } from "../../lib/api";
 import { LeaderboardEntry, QuizSummary } from "../../types/quizarena";
-
+import { quizService } from "../../services/api/quiz.service";
 type StatusFilter = "all" | "published" | "draft";
 
 function formatDuration(seconds: number): string {
@@ -60,7 +60,7 @@ export function TeacherDashboard() {
     setError(null);
     try {
       const [quizList, board] = await Promise.all([
-        api.listQuizzes(true),
+        quizService.listQuizzes(),
         api.getLeaderboard().catch(() => []),
       ]);
       setQuizzes(quizList);
@@ -152,7 +152,7 @@ export function TeacherDashboard() {
     setError(null);
     setNotice(null);
     try {
-      const created = await api.duplicateQuiz(quiz.id);
+      const created = await quizService.duplicateQuiz(quiz.id);
       setNotice(`Duplicated "${quiz.title}" as draft "${created.title}".`);
       await loadData();
     } catch (err) {
@@ -169,7 +169,7 @@ export function TeacherDashboard() {
     setError(null);
     setNotice(null);
     try {
-      await api.deleteQuiz(target.id);
+      await quizService.deleteQuiz(target.id);
       setDeleteTarget(null);
       setNotice(`Deleted "${target.title}".`);
       await loadData();

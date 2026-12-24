@@ -31,6 +31,7 @@ import {
   DirtyImportReport,
   QuestionDifficulty,
 } from "../types/quizarena";
+import { quizService } from "../services/api/quiz.service";
 
 const SAMPLE_DIRTY_CSV = `prompt,optA,optB,optC,optD,correctIndex,weight,imageUrl
 Which command lists active Docker containers?,docker ps,docker rm,docker login,docker init,0,2,
@@ -178,8 +179,8 @@ export function QuizBuilderPage() {
     setError(null);
     try {
       const [quiz, qs] = await Promise.all([
-        api.getQuiz(quizId),
-        api.getQuizQuestions(quizId),
+        quizService.getQuiz(quizId),
+        quizService.getQuestions(quizId),
       ]);
       setTitle(quiz.title);
       setDescription(quiz.description);
@@ -468,7 +469,19 @@ export function QuizBuilderPage() {
           publish ? "Quiz updated and published to students." : "Draft changes saved.",
         );
       } else {
-        const created = await api.createQuiz(payload);
+        const created = await quizService.createQuiz({
+          title: payload.title,
+          description: payload.description,
+          category: payload.category,
+          durationSeconds: payload.durationSeconds,
+          coverImageUrl: payload.coverImageUrl ?? null,
+          status: publish ? "published" : "draft",
+          questions: payload.questions.map(({ id, ...question }) => {
+            void id;
+            return question;
+          }),
+        });
+
         setIsPublished(publish);
         setIsDirty(false);
         if (publish) {
