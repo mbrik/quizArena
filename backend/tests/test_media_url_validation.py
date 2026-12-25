@@ -36,7 +36,6 @@ def test_question_accepts_https_image_url():
         ],
         correct_index=0,
         difficulty=QuestionDifficulty.EASY,
-        position=0,
         image_url="https://example.com/image.png",
     )
 

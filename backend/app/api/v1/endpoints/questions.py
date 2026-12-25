@@ -29,7 +29,7 @@ TeacherUser = Annotated[User, Depends(require_role(UserRole.TEACHER))]
 def list_questions(
     quiz_id: UUID,
     db: DbSession,
-    current_user: CurrentUser,
+    current_user: TeacherUser,
 ):
     get_accessible_quiz(db, quiz_id, current_user)
     return question_repository.list_questions(db, quiz_id)

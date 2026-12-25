@@ -4,10 +4,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.attempt import Attempt
+from app.models.enums import QuizStatus
 from app.models.question import Question
 from app.models.question_option import QuestionOption
 from app.models.quiz import Quiz
-from app.repositories.quiz import QuizStateConflict
+from app.repositories.quiz import QuizStateConflict, validate_publication
 from app.schemas.question import QuestionCreate, QuestionUpdate
 
 
@@ -41,11 +42,12 @@ def create_question(
     last_position = db.scalar(
         select(func.max(Question.position)).where(Question.quiz_id == quiz_id)
     )
+    next_position = 0 if last_position is None else last_position + 1
 
     question = Question(
         **values,
         quiz_id=quiz_id,
-        position=(last_position or 0) + 1,
+        position=next_position,
     )
     db.add(question)
     db.flush()
@@ -83,13 +85,14 @@ def update_question(
     data: QuestionUpdate,
 ) -> Question:
     ensure_question_change_allowed(db, question.quiz_id)
+    quiz = db.get(Quiz, question.quiz_id)
     changes = data.model_dump(exclude_unset=True)
 
     options = changes.pop("options", None)
     correct_index = changes.pop("correct_index", None)
 
     for field, value in changes.items():
-        if value is None and field not in {"image_url"}:
+        if value is None and field != "image_url":
             raise ValueError(f"{field} cannot be null")
         setattr(question, field, value)
 
@@ -113,12 +116,49 @@ def update_question(
         for index, option in enumerate(ordered_options):
             option.is_correct = index == correct_index
 
-    db.commit()
-    db.refresh(question)
-    return question
+    try:
+        db.flush()
+
+        if quiz.status == QuizStatus.PUBLISHED:
+            validate_publication(db, quiz)
+
+        db.commit()
+        db.refresh(question)
+        return question
+    except ValueError as exc:
+        db.rollback()
+        raise QuizStateConflict(str(exc)) from exc
+    except Exception:
+        db.rollback()
+        raise
 
 
 def delete_question(db: Session, question: Question) -> None:
     ensure_question_change_allowed(db, question.quiz_id)
-    db.delete(question)
-    db.commit()
+    quiz = db.get(Quiz, question.quiz_id)
+
+    try:
+        db.delete(question)
+        db.flush()
+
+        remaining_questions = db.scalars(
+            select(Question)
+            .where(Question.quiz_id == quiz.id)
+            .order_by(Question.position, Question.id)
+        ).all()
+
+        for position, remaining_question in enumerate(remaining_questions):
+            remaining_question.position = position
+
+        db.flush()
+
+        if quiz.status == QuizStatus.PUBLISHED:
+            validate_publication(db, quiz)
+
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise QuizStateConflict(str(exc)) from exc
+    except Exception:
+        db.rollback()
+        raise

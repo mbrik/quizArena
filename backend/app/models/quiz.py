@@ -1,6 +1,7 @@
 # quiz database model
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
@@ -101,3 +102,18 @@ class Quiz(Base):
     questions = relationship("Question", back_populates="quiz")
 
     attempts = relationship("Attempt", back_populates="quiz")
+
+    @property
+    def created_by(self) -> str:
+        return self.creator.full_name
+
+    @property
+    def question_count(self) -> int:
+        return len(self.questions)
+
+    @property
+    def total_points(self) -> Decimal:
+        return sum(
+            (question.weight for question in self.questions),
+            Decimal("0.00"),
+        )

@@ -4,17 +4,23 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import QuestionDifficulty
-from app.schemas.quiz import validate_https_url
+from app.schemas.common import to_camel, validate_https_url
 
 
 class QuestionOptionInput(BaseModel):
     label: str = Field(min_length=1)
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
 
 
 class QuestionCreate(BaseModel):
     model_config = ConfigDict(
-        validate_by_name=True,
-        validate_by_alias=True,
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
     )
     prompt: str = Field(min_length=1)
     options: list[QuestionOptionInput] = Field(min_length=4, max_length=4)
@@ -45,8 +51,24 @@ class QuestionCreate(BaseModel):
             raise ValueError("Options must be four distinct non-empty labels")
         return self
 
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+
+        value = value.strip()
+        if not value:
+            raise ValueError("Prompt cannot be blank")
+        return value
+
 
 class QuestionUpdate(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
     prompt: str | None = Field(default=None, min_length=1)
     options: list[QuestionOptionInput] | None = Field(
         default=None, min_length=4, max_length=4
@@ -78,6 +100,17 @@ class QuestionUpdate(BaseModel):
                 raise ValueError("correctIndex is required when options change")
         return self
 
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+
+        value = value.strip()
+        if not value:
+            raise ValueError("Prompt cannot be blank")
+        return value
+
 
 class QuestionOptionResponse(BaseModel):
     id: UUID
@@ -85,7 +118,11 @@ class QuestionOptionResponse(BaseModel):
 
 
 class QuestionResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
 
     id: UUID
     prompt: str
@@ -95,4 +132,3 @@ class QuestionResponse(BaseModel):
     difficulty: QuestionDifficulty
     image_url: str | None = Field(serialization_alias="imageUrl")
     position: int
-    quiz_id: UUID = Field(serialization_alias="quizId")
