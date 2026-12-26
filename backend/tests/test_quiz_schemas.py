@@ -28,9 +28,15 @@ def test_quiz_update_only_changes_supplied_fields():
 
 def test_question_default_weight():
     question = QuestionCreate(
+        options=[
+            {"label": "Python"},
+            {"label": "Java"},
+            {"label": "C++"},
+            {"label": "Ruby"},
+        ],
+        correct_index=0,
         prompt="What is a variable?",
         difficulty=QuestionDifficulty.EASY,
-        position=0,
     )
 
     assert question.weight == Decimal("1.00")
@@ -43,4 +49,20 @@ def test_question_rejects_negative_weight():
             difficulty=QuestionDifficulty.EASY,
             position=0,
             weight=Decimal("-1"),
+        )
+
+
+def test_question_rejects_client_supplied_position():
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        QuestionCreate(
+            prompt="What is a variable?",
+            options=[
+                {"label": "Python"},
+                {"label": "Java"},
+                {"label": "C++"},
+                {"label": "Ruby"},
+            ],
+            correct_index=0,
+            difficulty=QuestionDifficulty.EASY,
+            position=0,
         )

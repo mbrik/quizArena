@@ -28,12 +28,18 @@ def test_quiz_rejects_http_cover_image_url():
 def test_question_accepts_https_image_url():
     question = QuestionCreate(
         prompt="What is Python?",
+        options=[
+            {"label": "Python"},
+            {"label": "Java"},
+            {"label": "C++"},
+            {"label": "Ruby"},
+        ],
+        correct_index=0,
         difficulty=QuestionDifficulty.EASY,
-        position=0,
-        image_url="https://example.com/question.png",
+        image_url="https://example.com/image.png",
     )
 
-    assert question.image_url == "https://example.com/question.png"
+    assert question.image_url == "https://example.com/image.png"
 
 
 def test_question_rejects_http_image_url():

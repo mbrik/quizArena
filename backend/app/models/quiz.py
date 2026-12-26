@@ -1,10 +1,13 @@
 # quiz database model
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
+    Enum,
     ForeignKey,
     Integer,
     String,
@@ -15,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
+from app.models.enums import QuizStatus
 
 
 class Quiz(Base):
@@ -65,6 +69,28 @@ class Quiz(Base):
         nullable=False,
     )
 
+    status: Mapped[QuizStatus] = mapped_column(
+        Enum(
+            QuizStatus,
+            name="quiz_status",
+            values_callable=lambda enum: [member.value for member in enum],
+        ),
+        default=QuizStatus.DRAFT,
+        nullable=False,
+    )
+
+    scoring: Mapped[dict] = mapped_column(
+        JSON,
+        default=lambda: {"wrong_answer_penalty": 0},
+        nullable=False,
+    )
+
+    selection: Mapped[dict] = mapped_column(
+        JSON,
+        default=lambda: {"mode": "all"},
+        nullable=False,
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -76,3 +102,18 @@ class Quiz(Base):
     questions = relationship("Question", back_populates="quiz")
 
     attempts = relationship("Attempt", back_populates="quiz")
+
+    @property
+    def created_by(self) -> str:
+        return self.creator.full_name
+
+    @property
+    def question_count(self) -> int:
+        return len(self.questions)
+
+    @property
+    def total_points(self) -> Decimal:
+        return sum(
+            (question.weight for question in self.questions),
+            Decimal("0.00"),
+        )
