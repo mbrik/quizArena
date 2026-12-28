@@ -6,7 +6,7 @@
 ![Budget](https://img.shields.io/badge/Hosting-100%25%20Free%20Tier-f59e0b)
 
 > **Projet 8 — Génie Logiciel 2026 (`Projets GL 2026 V2.pdf`)**  
-> Durée : 4 semaines (2 sprints de 2 semaines) · Équipe de 3 étudiants · Hébergement 100 % gratuit (sans carte bancaire).
+> Durée : 4 semaines (2 sprints de 2 semaines) · Équipe de 4 étudiants · Hébergement 100 % gratuit (sans carte bancaire).
 
 ---
 
@@ -17,6 +17,7 @@
 | **Étudiant 1** | Frontend Architect & DevOps / CI-CD | `@mbrik` |
 | **Étudiant 2** | Backend Lead (FastAPI, Auth RBAC, Anti-triche & Timer) | `@teammate-2` |
 | **Étudiant 3** | Data & Integrations (PostgreSQL, Import CSV/JSON, OpenTDB, Tests) | `@teammate-3` |
+| **Étudiant 4 — Younes-RG** | Frontend Developer (React, TypeScript, UI/UX, Intégration API & Tests Frontend) | `@Younes-RG` |
 
 ---
 

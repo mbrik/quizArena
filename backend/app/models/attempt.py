@@ -5,7 +5,16 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, Numeric, Uuid, func
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    Numeric,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -16,6 +25,14 @@ class Attempt(Base):
     # Represents a student's attempt at a quiz.
 
     __tablename__ = "attempts"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "student_id",
+            "quiz_id",
+            name="uq_attempt_student_quiz",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),

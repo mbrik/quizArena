@@ -14,9 +14,13 @@
 | `S2-02` | Proxy Open Trivia DB (`opentdb.com`) avec timeout 8s, cache TTL et fallback 503 | Étudiant 3 (Data) | Sprint Ready |
 | `S2-03` | Démarrage/Soumission de tentative (`SELECT ... FOR UPDATE`, horloge serveur, anti-409) | Étudiant 2 (Backend) | Sprint Ready |
 | `S2-04` | Classement pondéré + départage par durée + index SQL composite | Étudiant 2 & 3 | Sprint Ready |
-| `S2-05` | Intégration Live API Frontend (`VITE_USE_MOCK=false`) + tests 400/401/403/404/409/503 | Étudiant 1 (FE/DevOps) | Sprint Ready |
+| `S2-05` | Intégration Live API Frontend (`VITE_USE_MOCK=false`) + tests 400/401/403/404/409/503 | Étudiant 1 & Étudiant 4 (Frontend) | Sprint Ready |
 | `S2-06` | Déploiement production (Vercel + Render + Neon) + vérification médias Cloudinary | Étudiant 1 (FE/DevOps) | Sprint Ready |
 | `S2-07` | Recette finale jury, capture des preuves CI/CD & mise à jour finale `README.md` | Toute l'équipe | Backlog |
+| `S2-08` | Finalisation des interfaces Frontend et amélioration de l'expérience utilisateur (responsive, FR/AR, RTL) | Étudiant 1 & Étudiant 4 (Frontend) | Backlog |
+| `S2-09` | Harmonisation des contrats API TypeScript/Pydantic et maintien de la compatibilité Mock/Live | Étudiant 4 (Frontend), en collaboration avec l'équipe Backend | Backlog |
+| `S2-10` | Validation des formulaires, gestion des états de chargement, erreurs HTTP et états vides | Étudiant 1 & Étudiant 4 (Frontend) | Backlog |
+| `S2-11` | Tests fonctionnels Frontend et vérification des parcours Enseignant/Étudiant | Étudiant 1 & Étudiant 4 (Frontend) | Backlog |
 
 ---
 
@@ -28,6 +32,12 @@
 - [ ] Panne simulée d'Open Trivia DB gérée sans écran blanc avec message explicite.
 - [ ] Classement pondéré exact et départagé par durée de complétion.
 - [ ] CI verte sur `main`, zéro secret dans Git, liens live vérifiés dans `README.md`.
+- [ ] Interfaces Frontend responsives et cohérentes sur ordinateur, tablette et mobile.
+- [ ] Parcours Enseignant et Étudiant fonctionnels et validés.
+- [ ] Contrats API cohérents entre les types TypeScript et les schémas Pydantic.
+- [ ] Gestion explicite des états de chargement, des erreurs et des données vides.
+- [ ] Compatibilité FR/AR et RTL vérifiée.
+- [ ] Vérifications Frontend réussies : lint, format, typecheck et build.
 
 ---
 

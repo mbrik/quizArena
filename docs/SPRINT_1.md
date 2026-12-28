@@ -19,6 +19,20 @@
 | `S1-07` | Rédaction des 6 diagrammes UML (Mermaid) & ADRs initiaux | Toute l'équipe | Done |
 
 ---
+### Évolution de l'équipe
+
+L'équipe accueille un quatrième membre, **Younes-RG**, en tant que développeur Frontend.
+
+Ses responsabilités principales sont :
+
+- Développement et amélioration des interfaces React et TypeScript.
+- Collaboration avec le responsable Frontend sur les fonctionnalités et l'expérience utilisateur.
+- Préparation de l'intégration avec l'API Backend en respectant les contrats de données.
+- Maintien de la compatibilité entre les modes Mock et Live API.
+- Validation des interfaces et tests Frontend.
+
+Les responsabilités et les contributions réalisées avant son arrivée restent inchangées.
+
 
 ## 2. Revue de Sprint & Démo (Fin Semaine 2)
 

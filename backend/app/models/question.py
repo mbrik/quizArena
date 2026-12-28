@@ -49,4 +49,16 @@ class Question(Base):
 
     quiz = relationship("Quiz", back_populates="questions")
 
-    options = relationship("QuestionOption", back_populates="question")
+    options = relationship(
+        "QuestionOption",
+        back_populates="question",
+        order_by="QuestionOption.position",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def correct_index(self) -> int:
+        return next(
+            (i for i, option in enumerate(self.options) if option.is_correct),
+            -1,
+        )
