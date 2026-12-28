@@ -26,17 +26,9 @@ import { SlidingTabs } from "../ui/SlidingTabs";
 import { useAuth } from "../../context/AuthContext";
 import { useScrollParallax } from "../../hooks/useScrollScrub";
 import { api } from "../../lib/api";
-import {
-  formatDurationLocalized,
-  translateTopic,
-  useI18n,
-} from "../../lib/i18n";
+import { formatDurationLocalized, translateTopic, useI18n } from "../../lib/i18n";
 import { getDisplayFullName } from "../../utils/userDisplay";
-import {
-  LeaderboardEntry,
-  QuestionDifficulty,
-  QuizSummary,
-} from "../../types/quizarena";
+import { LeaderboardEntry, QuestionDifficulty, QuizSummary } from "../../types/quizarena";
 import { quizService } from "../../services/api/quiz.service";
 
 type StatusFilter = "all" | "published" | "draft";
@@ -476,15 +468,17 @@ export function TeacherDashboard() {
                             {diff.label}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${quiz.isPublished
-                              ? "border-forest/20 bg-sage text-forest"
-                              : "border-ochre-border bg-ochre-soft text-ochre"
-                              }`}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                              quiz.isPublished
+                                ? "border-forest/20 bg-sage text-forest"
+                                : "border-ochre-border bg-ochre-soft text-ochre"
+                            }`}
                           >
                             <span
                               aria-hidden="true"
-                              className={`h-1.5 w-1.5 rounded-full ${quiz.isPublished ? "bg-forest" : "bg-gold"
-                                }`}
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                quiz.isPublished ? "bg-forest" : "bg-gold"
+                              }`}
                             />
                             {quiz.isPublished
                               ? t.teacher.statusPublished
@@ -514,10 +508,7 @@ export function TeacherDashboard() {
                     <div className="mt-6 space-y-4 border-t border-border pt-5">
                       <div className="tabular-num flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-ink-soft">
                         <span>
-                          <span
-                            dir="ltr"
-                            className="inline-block [unicode-bidi:isolate]"
-                          >
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
                             {quiz.questionCount}
                           </span>{" "}
                           {t.common.questions}
@@ -529,10 +520,7 @@ export function TeacherDashboard() {
                           </span>
                         </span>
                         <span className="font-semibold text-ink">
-                          <span
-                            dir="ltr"
-                            className="inline-block [unicode-bidi:isolate]"
-                          >
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
                             {quiz.totalPoints}
                           </span>{" "}
                           {t.common.weightedPts}

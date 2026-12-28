@@ -831,7 +831,7 @@ export function TimedArenaPage() {
       {/* Elevated Archival Exam Folio Sheet */}
       <article className="surface-folio rounded-2xl border border-border-strong p-7 sm:p-11">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
-            <p className="tabular-num font-mono text-xs font-semibold tracking-[0.1em] text-forest uppercase">
+          <p className="tabular-num font-mono text-xs font-semibold tracking-[0.1em] text-forest uppercase">
             {t.arena.question}{" "}
             <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
               {String(currentIndex + 1).padStart(2, "0")}{" "}

@@ -269,8 +269,9 @@ export function LeaderboardPage() {
                   <PaperTiltCard
                     sheenTone="gold"
                     maxTilt={3.2}
-                    className={`surface-forest-editorial relative overflow-hidden rounded-2xl border border-forest-deep text-white shadow-[0_24px_56px_-28px_rgba(24,44,37,0.6)] ${mine ? "ring-2 ring-gold" : ""
-                      }`}
+                    className={`surface-forest-editorial relative overflow-hidden rounded-2xl border border-forest-deep text-white shadow-[0_24px_56px_-28px_rgba(24,44,37,0.6)] ${
+                      mine ? "ring-2 ring-gold" : ""
+                    }`}
                   >
                     <div className="h-1 w-full bg-gold" />
                     <EditorialBotanicalAccent className="absolute -top-6 -right-8 h-52 w-52 text-white/85" />
@@ -340,8 +341,9 @@ export function LeaderboardPage() {
                 <PaperTiltCard
                   sheenTone={meta.sheen}
                   maxTilt={3}
-                  className={`surface-folio overflow-hidden rounded-2xl border bg-white transition-colors hover:border-border-strong ${meta.border} ${mine ? "ring-2 ring-forest/30" : ""
-                    }`}
+                  className={`surface-folio overflow-hidden rounded-2xl border bg-white transition-colors hover:border-border-strong ${meta.border} ${
+                    mine ? "ring-2 ring-forest/30" : ""
+                  }`}
                 >
                   <div className={`h-1 w-full ${meta.topRule}`} />
                   <button
@@ -453,8 +455,9 @@ export function LeaderboardPage() {
                     return (
                       <tr
                         key={`${entry.studentId}-${entry.quizId}-${entry.submittedAt}`}
-                        className={`transition-colors ${mine ? "bg-sage" : "hover:bg-canvas/75"
-                          }`}
+                        className={`transition-colors ${
+                          mine ? "bg-sage" : "hover:bg-canvas/75"
+                        }`}
                       >
                         <td className={`px-6 py-4.5 ${cellSticky}`}>
                           {meta ? (
@@ -532,8 +535,9 @@ export function LeaderboardPage() {
                 return (
                   <article
                     key={`mob-${entry.studentId}-${entry.quizId}-${entry.submittedAt}`}
-                    className={`rounded-xl border p-4 ${mine ? "border-forest/30 bg-sage/60" : "border-border bg-white"
-                      }`}
+                    className={`rounded-xl border p-4 ${
+                      mine ? "border-forest/30 bg-sage/60" : "border-border bg-white"
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -615,10 +619,11 @@ export function LeaderboardPage() {
               </div>
 
               <div
-                className={`relative my-6 flex justify-center overflow-hidden rounded-xl border py-8 ${inspectedEntry.rank === 1
+                className={`relative my-6 flex justify-center overflow-hidden rounded-xl border py-8 ${
+                  inspectedEntry.rank === 1
                     ? "surface-forest-editorial border-forest-deep"
                     : "border-border bg-canvas"
-                  }`}
+                }`}
               >
                 {inspectedEntry.rank === 1 && (
                   <EditorialBotanicalAccent className="absolute -top-6 -right-6 h-44 w-44 text-white/80" />

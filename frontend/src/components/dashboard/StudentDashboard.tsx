@@ -40,11 +40,7 @@ import {
 import { QuizLaunchModal } from "./QuizLaunchModal";
 
 type QuizSortOption =
-  | "default"
-  | "difficulty-asc"
-  | "difficulty-desc"
-  | "duration-asc"
-  | "duration-desc";
+  "default" | "difficulty-asc" | "difficulty-desc" | "duration-asc" | "duration-desc";
 
 const DIFFICULTY_ORDER: Record<QuestionDifficulty, number> = {
   easy: 1,
@@ -296,10 +292,7 @@ export function StudentDashboard() {
           </p>
           <h1 className="font-display mt-3.5 text-4xl leading-[1.08] font-semibold tracking-tight text-ink sm:text-5xl lg:text-[54px]">
             {t.student.welcomePrefix}{" "}
-            <span
-              dir="auto"
-              className="italic text-forest [unicode-bidi:isolate]"
-            >
+            <span dir="auto" className="italic text-forest [unicode-bidi:isolate]">
               {firstName}.
             </span>
           </h1>
@@ -358,10 +351,7 @@ export function StudentDashboard() {
               <Clock size={12} className="shrink-0 text-forest" aria-hidden="true" />
               <span className="max-w-xs truncate">
                 {t.student.opensPrefix}{" "}
-                <span
-                  dir="auto"
-                  className="font-medium text-ink [unicode-bidi:isolate]"
-                >
+                <span dir="auto" className="font-medium text-ink [unicode-bidi:isolate]">
                   {recommendedCopy.title}
                 </span>{" "}
                 ·{" "}
@@ -816,7 +806,9 @@ export function StudentDashboard() {
 
                           <button
                             type="button"
-                            onClick={(event) => openLaunchModal(quiz, event.currentTarget)}
+                            onClick={(event) =>
+                              openLaunchModal(quiz, event.currentTarget)
+                            }
                             className={`btn-press cta-glide inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 ${
                               isCompleted
                                 ? "border border-border-strong bg-white text-ink hover:bg-canvas"
