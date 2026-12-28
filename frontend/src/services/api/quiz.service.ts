@@ -31,6 +31,8 @@ async function getQuestions(quizId: string): Promise<AuthorQuestionInput[]> {
 }
 
 async function createQuiz(payload: CreateQuizRequest): Promise<QuizSummary> {
+  const status = payload.status ?? "draft";
+
   if (isMockModeEnabled()) {
     return api.createQuiz({
       title: payload.title,
@@ -38,14 +40,32 @@ async function createQuiz(payload: CreateQuizRequest): Promise<QuizSummary> {
       category: payload.category,
       durationSeconds: payload.durationSeconds,
       coverImageUrl: payload.coverImageUrl ?? undefined,
-      isPublished: payload.status === "published",
+      isPublished: status === "published",
       questions: payload.questions,
     });
   }
 
   return httpClient.request<QuizSummary>("/quizzes", {
     method: "POST",
-    body: payload,
+    body: {
+      title: payload.title,
+      description: payload.description,
+      category: payload.category,
+      durationSeconds: payload.durationSeconds,
+      coverImageUrl: payload.coverImageUrl ?? null,
+      status,
+      isPublished: status === "published",
+      scoring: payload.scoring,
+      selection: payload.selection,
+      questions: payload.questions.map((question) => ({
+        prompt: question.prompt,
+        options: question.options,
+        correctIndex: question.correctIndex,
+        weight: question.weight,
+        difficulty: question.difficulty ?? "medium",
+        imageUrl: question.imageUrl ?? null,
+      })),
+    },
   });
 }
 

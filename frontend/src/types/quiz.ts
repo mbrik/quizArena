@@ -16,7 +16,9 @@ export type QuizSelection =
     }
   | {
       mode: "byDifficulty";
-      quotas: DifficultyQuotas;
+      easy: number;
+      medium: number;
+      hard: number;
     };
 
 export interface CreateQuizRequest {
