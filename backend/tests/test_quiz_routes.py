@@ -504,6 +504,78 @@ def test_question_positions_remain_contiguous_after_deletion(quiz_context):
     ]
 
 
+def test_question_patch_rejects_null_options_and_correct_index(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "teacher@example.com", "teacher-password")
+    headers = auth_headers(token)
+    quiz_url = f"/api/v1/quizzes/{ids['draft_quiz']}"
+
+    question_response = client.post(
+        f"{quiz_url}/questions",
+        headers=headers,
+        json={
+            "prompt": "What is Python?",
+            "options": [
+                {"label": "A language"},
+                {"label": "A database"},
+                {"label": "An operating system"},
+                {"label": "A browser"},
+            ],
+            "correctIndex": 0,
+            "difficulty": "easy",
+        },
+    )
+    assert question_response.status_code == 201
+
+    question_id = question_response.json()["id"]
+    question_url = f"{quiz_url}/questions/{question_id}"
+
+    for payload in (
+        {"options": None},
+        {"correctIndex": None},
+    ):
+        response = client.patch(
+            question_url,
+            headers=headers,
+            json=payload,
+        )
+        assert response.status_code == 422
+
+
+def test_question_patch_rejects_out_of_range_correct_index(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "teacher@example.com", "teacher-password")
+    headers = auth_headers(token)
+    quiz_url = f"/api/v1/quizzes/{ids['draft_quiz']}"
+
+    question_response = client.post(
+        f"{quiz_url}/questions",
+        headers=headers,
+        json={
+            "prompt": "What is Python?",
+            "options": [
+                {"label": "A language"},
+                {"label": "A database"},
+                {"label": "An operating system"},
+                {"label": "A browser"},
+            ],
+            "correctIndex": 0,
+            "difficulty": "easy",
+        },
+    )
+    assert question_response.status_code == 201
+
+    question_id = question_response.json()["id"]
+
+    response = client.patch(
+        f"{quiz_url}/questions/{question_id}",
+        headers=headers,
+        json={"correctIndex": 4},
+    )
+
+    assert response.status_code == 422
+
+
 def test_student_cannot_create_question(quiz_context):
     client, ids = quiz_context
     token = login(client, "student@example.com", "student-password")
@@ -712,6 +784,36 @@ def test_quiz_lifecycle_transitions_cannot_be_reversed(quiz_context):
         json={"status": "published"},
     )
     assert response.status_code == 409
+
+
+def test_quiz_patch_rejects_null_status(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "teacher@example.com", "teacher-password")
+    headers = auth_headers(token)
+    quiz_url = f"/api/v1/quizzes/{ids['draft_quiz']}"
+
+    response = client.patch(
+        quiz_url,
+        headers=headers,
+        json={"status": None},
+    )
+
+    assert response.status_code == 422
+
+
+def test_quiz_patch_rejects_null_is_published(quiz_context):
+    client, ids = quiz_context
+    token = login(client, "teacher@example.com", "teacher-password")
+    headers = auth_headers(token)
+    quiz_url = f"/api/v1/quizzes/{ids['draft_quiz']}"
+
+    response = client.patch(
+        quiz_url,
+        headers=headers,
+        json={"isPublished": None},
+    )
+
+    assert response.status_code == 422
 
 
 def test_attempts_prevent_protected_quiz_and_question_changes(quiz_context):

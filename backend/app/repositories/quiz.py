@@ -67,14 +67,14 @@ def create_quiz(
     if status_provided and published_provided:
         if values["is_published"] != (values["status"] == QuizStatus.PUBLISHED.value):
             raise ValueError("status and isPublished must agree")
-        elif status_provided:
-            values["is_published"] = values["status"] == QuizStatus.PUBLISHED.value
-        elif published_provided:
-            values["status"] = (
-                QuizStatus.PUBLISHED.value
-                if values["is_published"]
-                else QuizStatus.DRAFT.value
-            )
+    elif status_provided:
+        values["is_published"] = values["status"] == QuizStatus.PUBLISHED.value
+    elif published_provided:
+        values["status"] = (
+            QuizStatus.PUBLISHED.value
+            if values["is_published"]
+            else QuizStatus.DRAFT.value
+        )
 
     if values["status"] == QuizStatus.CLOSED.value:
         raise ValueError("New quizzes cannot be created as closed")
@@ -212,8 +212,17 @@ def update_quiz(
         if field in changes and changes[field] is None:
             raise ValueError(f"{field} cannot be null")
 
+    status_provided = "status" in changes
+    published_provided = "is_published" in changes
+
     requested_status = changes.pop("status", None)
     requested_published = changes.pop("is_published", None)
+
+    if status_provided and requested_status is None:
+        raise ValueError("status cannot be null")
+
+    if published_provided and requested_published is None:
+        raise ValueError("isPublished cannot be null")
 
     if requested_status is not None and requested_published is not None:
         if requested_published != (requested_status == QuizStatus.PUBLISHED):
@@ -243,11 +252,6 @@ def update_quiz(
             f"to {new_status.value}"
         )
 
-    if new_status == QuizStatus.PUBLISHED and (
-        quiz.status != QuizStatus.PUBLISHED or "selection" in changes
-    ):
-        validate_publication(db, quiz)
-
     attempts_exist = (
         db.scalar(select(Attempt.id).where(Attempt.quiz_id == quiz.id).limit(1))
         is not None
@@ -274,7 +278,9 @@ def update_quiz(
     for field, value in changes.items():
         setattr(quiz, field, value)
 
-    if new_status == QuizStatus.PUBLISHED and quiz.status != QuizStatus.PUBLISHED:
+    if new_status == QuizStatus.PUBLISHED and (
+        quiz.status != QuizStatus.PUBLISHED or "selection" in changes
+    ):
         validate_publication(db, quiz)
 
     quiz.status = new_status
