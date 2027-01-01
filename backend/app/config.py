@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +16,8 @@ class Settings(BaseSettings):
     database_url: str = ""
     jwt_secret_key: str = "development-only-secret-change-before-deployment"
     jwt_access_token_expire_minutes: int = 30
+    registration_rate_limit_requests: int = Field(default=5, gt=0)
+    registration_rate_limit_window_seconds: int = Field(default=900, gt=0)
     opentdb_base_url: str = "https://opentdb.com/api.php"
     opentdb_timeout_seconds: int = 8
 
