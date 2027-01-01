@@ -88,8 +88,17 @@ def update_question(
     quiz = db.get(Quiz, question.quiz_id)
     changes = data.model_dump(exclude_unset=True)
 
+    options_provided = "options" in changes
+    correct_index_provided = "correct_index" in changes
+
     options = changes.pop("options", None)
     correct_index = changes.pop("correct_index", None)
+
+    if options_provided and options is None:
+        raise ValueError("options cannot be null")
+
+    if correct_index_provided and correct_index is None:
+        raise ValueError("correctIndex cannot be null")
 
     for field, value in changes.items():
         if value is None and field != "image_url":
